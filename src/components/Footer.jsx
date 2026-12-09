@@ -16,6 +16,8 @@ export default function Footer() {
         />
         <nav aria-label="Liens de pied de page" className="flex flex-wrap justify-center gap-4 text-blue-100 md:justify-end">
           <Link to="/elus">Présidence et députés</Link>
+          <Link to="/presse">Espace Presse</Link>
+          <Link to="/pleniere">Assister à une plénière</Link>
           <Link to="/travaux">Travaux parlementaires</Link>
           <Link to="/suivi">Suivi</Link>
           <Link to="/login">Connexion</Link>

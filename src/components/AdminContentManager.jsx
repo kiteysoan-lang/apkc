@@ -17,6 +17,7 @@ export default function AdminContentManager() {
   const [deputies, setDeputies] = useState([])
   const [updates, setUpdates] = useState([])
   const [visitRequests, setVisitRequests] = useState([])
+  const [plenaryRegistrations, setPlenaryRegistrations] = useState([])
   const [deputyForm, setDeputyForm] = useState(emptyDeputy)
   const [updateForm, setUpdateForm] = useState(emptyUpdate)
   const [editingId, setEditingId] = useState('')
@@ -27,19 +28,22 @@ export default function AdminContentManager() {
 
   async function refresh() {
     const client = requireSupabase()
-    const [locations, deputyResult, updateResult, visitResult] = await Promise.all([
+    const [locations, deputyResult, updateResult, visitResult, plenaryResult] = await Promise.all([
       fetchConstituencies(),
       client.from('deputies').select('id, full_name, institutional_title, constituency_id, political_party, parliamentary_commission, bio, office_address, office_phone, photo_url, is_active, constituencies(name)').order('full_name'),
       client.from('parliamentary_updates').select('id, title, summary, document_url, category, published_at').order('published_at', { ascending: false }),
       client.from('visit_requests').select('id, school_name, contact_name, contact_phone, contact_email, student_count, student_level, preferred_date, message, status, created_at').order('created_at', { ascending: false }),
+      client.from('plenary_registrations').select('id, full_name, organization, email, phone, requested_date, attendee_count, purpose, status, created_at').order('created_at', { ascending: false }),
     ])
     if (deputyResult.error) throw deputyResult.error
     if (updateResult.error) throw updateResult.error
     if (visitResult.error) throw visitResult.error
+    if (plenaryResult.error) throw plenaryResult.error
     setConstituencies(locations)
     setDeputies(deputyResult.data ?? [])
     setUpdates(updateResult.data ?? [])
     setVisitRequests(visitResult.data ?? [])
+    setPlenaryRegistrations(plenaryResult.data ?? [])
   }
 
   useEffect(() => {
@@ -154,11 +158,23 @@ export default function AdminContentManager() {
     finally { setBusy(false) }
   }
 
+  async function updatePlenaryStatus(registrationId, status) {
+    setBusy(true)
+    setError('')
+    try {
+      const { error: updateError } = await requireSupabase().from('plenary_registrations').update({ status }).eq('id', registrationId)
+      if (updateError) throw updateError
+      await refresh()
+    } catch (updateError) { setError(getErrorMessage(updateError)) }
+    finally { setBusy(false) }
+  }
+
   return <section className="mt-10">
     <div className="flex flex-wrap gap-2 border-b border-slate-200">
       <button onClick={() => setTab('deputies')} className={`px-4 py-3 text-sm font-bold ${tab === 'deputies' ? 'border-b-2 border-sky text-sky' : 'text-slate-500'}`}>Annuaire des élus</button>
       <button onClick={() => setTab('updates')} className={`px-4 py-3 text-sm font-bold ${tab === 'updates' ? 'border-b-2 border-sky text-sky' : 'text-slate-500'}`}>Édits et actualités</button>
       <button onClick={() => setTab('visits')} className={`px-4 py-3 text-sm font-bold ${tab === 'visits' ? 'border-b-2 border-sky text-sky' : 'text-slate-500'}`}>Visites scolaires ({visitRequests.filter((request) => request.status === 'pending').length})</button>
+      <button onClick={() => setTab('plenary')} className={`px-4 py-3 text-sm font-bold ${tab === 'plenary' ? 'border-b-2 border-sky text-sky' : 'text-slate-500'}`}>Inscriptions plénières ({plenaryRegistrations.filter((registration) => registration.status === 'pending').length})</button>
     </div>
     {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {notice && <p role="status" className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
@@ -207,6 +223,23 @@ export default function AdminContentManager() {
         </div>
         <label className="field-label min-w-40">Statut
           <select className="field-control" value={request.status} disabled={busy} onChange={(event) => updateVisitStatus(request.id, event.target.value)}>
+            {Object.entries(visitStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+      </article>)}
+    </div>}
+    {!loading && tab === 'plenary' && <div className="mt-5 space-y-3">
+      {plenaryRegistrations.length === 0 && <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">Aucune demande d’inscription à une plénière.</p>}
+      {plenaryRegistrations.map((registration) => <article key={registration.id} className="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+        <div>
+          <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-navy">{registration.full_name}</h3><span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-navy">{visitStatusLabels[registration.status] ?? registration.status}</span></div>
+          <p className="mt-1 text-sm text-slate-600">{registration.attendee_count} visiteur(s){registration.organization ? ` · ${registration.organization}` : ''}{registration.requested_date ? ` · Date souhaitée : ${new Date(`${registration.requested_date}T00:00:00`).toLocaleDateString('fr-FR')}` : ''}</p>
+          <p className="mt-1 text-sm text-slate-600">{registration.phone && <><a className="text-sky hover:underline" href={`tel:${registration.phone}`}>{registration.phone}</a></>}{registration.phone && registration.email ? ' · ' : ''}{registration.email && <a className="text-sky hover:underline" href={`mailto:${registration.email}`}>{registration.email}</a>}</p>
+          {registration.purpose && <p className="mt-2 whitespace-pre-line text-sm text-slate-500">{registration.purpose}</p>}
+          <p className="mt-2 text-xs text-slate-400">Reçue le {new Date(registration.created_at).toLocaleDateString('fr-FR')}</p>
+        </div>
+        <label className="field-label min-w-40">Statut
+          <select className="field-control" value={registration.status} disabled={busy} onChange={(event) => updatePlenaryStatus(registration.id, event.target.value)}>
             {Object.entries(visitStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>

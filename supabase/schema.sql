@@ -27,6 +27,7 @@ create table if not exists public.deputies (
   political_party text,
   parliamentary_commission text,
   bio text,
+  social_links jsonb not null default '{}'::jsonb check (jsonb_typeof(social_links) = 'object'),
   office_address text,
   office_phone text,
   photo_url text,
@@ -35,6 +36,40 @@ create table if not exists public.deputies (
 );
 
 alter table public.deputies add column if not exists institutional_title text;
+alter table public.deputies add column if not exists social_links jsonb not null default '{}'::jsonb;
+
+create table if not exists public.deputy_publications (
+  id uuid primary key default gen_random_uuid(),
+  deputy_id uuid not null references public.deputies(id) on delete cascade,
+  category text not null check (category in ('achievement', 'intervention', 'news')),
+  title text not null check (char_length(title) between 3 and 200),
+  content text not null check (char_length(content) between 10 and 5000),
+  image_url text,
+  source_url text,
+  is_published boolean not null default true,
+  published_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists deputy_publications_public_feed_idx
+  on public.deputy_publications (deputy_id, published_at desc)
+  where is_published;
+
+create table if not exists public.plenary_registrations (
+  id uuid primary key default gen_random_uuid(),
+  full_name text not null check (char_length(full_name) between 2 and 160),
+  organization text check (organization is null or char_length(organization) <= 200),
+  email text check (email is null or char_length(email) <= 254),
+  phone text check (phone is null or char_length(phone) between 5 and 30),
+  requested_date date,
+  attendee_count integer not null check (attendee_count between 1 and 100),
+  purpose text check (purpose is null or char_length(purpose) <= 1000),
+  status text not null default 'pending' check (status in ('pending', 'contacted', 'approved', 'rejected')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint plenary_registrations_contact_required check (email is not null or phone is not null)
+);
 
 create table if not exists public.grievances (
   id uuid primary key default gen_random_uuid(),
@@ -212,6 +247,34 @@ create trigger protect_profile_privileges_trigger
   before update on public.profiles
   for each row execute function public.protect_profile_privileges();
 
+create or replace function public.protect_deputy_public_profile()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if public.is_admin() or current_user in ('postgres', 'supabase_admin') then
+    return new;
+  end if;
+
+  if old.profile_id = (select auth.uid())
+     and old.is_active
+     and new.profile_id is not distinct from old.profile_id
+     and new.is_active is not distinct from old.is_active
+     and (to_jsonb(new) - array['bio', 'social_links'])
+         is not distinct from (to_jsonb(old) - array['bio', 'social_links']) then
+    return new;
+  end if;
+
+  raise exception 'Un député peut uniquement modifier sa biographie et ses liens officiels.';
+end;
+$$;
+
+drop trigger if exists protect_deputy_public_profile_trigger on public.deputies;
+create trigger protect_deputy_public_profile_trigger
+  before update on public.deputies
+  for each row execute function public.protect_deputy_public_profile();
+
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
@@ -226,6 +289,16 @@ $$;
 drop trigger if exists visit_requests_set_updated_at on public.visit_requests;
 create trigger visit_requests_set_updated_at
   before update on public.visit_requests
+  for each row execute function public.set_updated_at();
+
+drop trigger if exists deputy_publications_set_updated_at on public.deputy_publications;
+create trigger deputy_publications_set_updated_at
+  before update on public.deputy_publications
+  for each row execute function public.set_updated_at();
+
+drop trigger if exists plenary_registrations_set_updated_at on public.plenary_registrations;
+create trigger plenary_registrations_set_updated_at
+  before update on public.plenary_registrations
   for each row execute function public.set_updated_at();
 
 drop trigger if exists grievances_set_updated_at on public.grievances;
@@ -414,6 +487,8 @@ alter table public.grievances enable row level security;
 alter table public.grievance_responses enable row level security;
 alter table public.parliamentary_updates enable row level security;
 alter table public.visit_requests enable row level security;
+alter table public.deputy_publications enable row level security;
+alter table public.plenary_registrations enable row level security;
 alter table public.grievance_votes enable row level security;
 
 create policy "Circonscriptions visibles publiquement" on public.constituencies
@@ -435,6 +510,39 @@ create policy "Annuaire public des élus actifs" on public.deputies
   for select using (is_active or public.is_moderator());
 create policy "Administration gère les élus" on public.deputies
   for all using (public.is_admin()) with check (public.is_admin());
+create policy "Député met à jour son profil public" on public.deputies
+  for update to authenticated
+  using (profile_id = (select auth.uid()) and is_active)
+  with check (profile_id = (select auth.uid()) and is_active);
+
+create policy "Lecture publique des publications de députés" on public.deputy_publications
+  for select to anon, authenticated
+  using (
+    (is_published and exists (select 1 from public.deputies d where d.id = deputy_id and d.is_active))
+    or exists (select 1 from public.deputies d where d.id = deputy_id and d.profile_id = (select auth.uid()))
+    or public.is_moderator()
+  );
+create policy "Député crée ses publications" on public.deputy_publications
+  for insert to authenticated
+  with check (
+    exists (select 1 from public.deputies d where d.id = deputy_id and d.profile_id = (select auth.uid()) and d.is_active)
+  );
+create policy "Député modifie ses publications" on public.deputy_publications
+  for update to authenticated
+  using (
+    exists (select 1 from public.deputies d where d.id = deputy_id and d.profile_id = (select auth.uid()) and d.is_active)
+    or public.is_moderator()
+  )
+  with check (
+    exists (select 1 from public.deputies d where d.id = deputy_id and d.profile_id = (select auth.uid()) and d.is_active)
+    or public.is_moderator()
+  );
+create policy "Député supprime ses publications" on public.deputy_publications
+  for delete to authenticated
+  using (
+    exists (select 1 from public.deputies d where d.id = deputy_id and d.profile_id = (select auth.uid()) and d.is_active)
+    or public.is_moderator()
+  );
 
 create policy "Doléances publiques et dossiers autorisés" on public.grievances
   for select using (
@@ -472,6 +580,14 @@ create policy "Le public transmet une demande de visite scolaire" on public.visi
   for insert to anon, authenticated
   with check (status = 'pending');
 create policy "Le personnel consulte et traite les visites" on public.visit_requests
+  for all to authenticated
+  using (public.is_moderator())
+  with check (public.is_moderator());
+
+create policy "Le public demande à assister à une plénière" on public.plenary_registrations
+  for insert to anon, authenticated
+  with check (status = 'pending');
+create policy "Les modérateurs traitent les inscriptions aux plénières" on public.plenary_registrations
   for all to authenticated
   using (public.is_moderator())
   with check (public.is_moderator());
@@ -515,10 +631,17 @@ grant select, update on public.profiles to authenticated;
 grant select, insert on public.grievance_responses to authenticated;
 grant select, insert, delete on public.grievance_votes to authenticated;
 grant select, insert, update, delete on public.constituencies, public.deputies, public.parliamentary_updates to authenticated;
+grant select on public.deputy_publications to anon, authenticated;
+grant insert, update, delete on public.deputy_publications to authenticated;
+grant update (bio, social_links) on public.deputies to authenticated;
 revoke insert on public.visit_requests from anon, authenticated;
 grant insert (school_name, contact_name, contact_phone, contact_email, student_count, student_level, preferred_date, message)
   on public.visit_requests to anon, authenticated;
 grant select, update on public.visit_requests to authenticated;
+revoke insert on public.plenary_registrations from anon, authenticated;
+grant insert (full_name, organization, email, phone, requested_date, attendee_count, purpose)
+  on public.plenary_registrations to anon, authenticated;
+grant select, update on public.plenary_registrations to authenticated;
 grant insert, select on storage.objects to anon, authenticated;
 
 revoke all on function public.submit_grievance(uuid, text, text, text, text, text, text) from public;

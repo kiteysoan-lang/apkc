@@ -46,7 +46,8 @@ export default function DeputiesDirectory() {
     {loading && <p className="py-12 text-center text-slate-500">Chargement de l’annuaire…</p>}
     {!loading && !error && filtered.length === 0 && <p className="mt-6 rounded-xl border border-slate-200 bg-white p-6 text-slate-600">Aucune fiche active ne correspond à ces filtres.</p>}
     <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {filtered.map((deputy) => <article key={deputy.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      {filtered.map((deputy) => <article key={deputy.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+        <Link to={`/elus/${deputy.id}`} className="block hover:bg-slate-50">
         <div className="flex gap-4 p-5">
           {deputy.photo_url ? <img src={deputy.photo_url} alt="" className="h-20 w-20 rounded-xl object-cover" loading="lazy" /> : <div className="grid h-20 w-20 shrink-0 place-items-center rounded-xl bg-blue-50 text-2xl font-black text-sky">{deputy.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('')}</div>}
           <div className="min-w-0"><h2 className="font-extrabold text-navy">{deputy.full_name}</h2>{deputy.institutional_title && <p className="mt-1 text-xs font-bold text-sky">{deputy.institutional_title}</p>}<p className="mt-1 text-sm text-slate-600">{deputy.political_party || 'Parti non renseigné'}</p><p className="mt-1 text-xs font-semibold text-sky">{deputy.parliamentary_commission || 'Commission non renseignée'}</p></div>
@@ -57,7 +58,9 @@ export default function DeputiesDirectory() {
           {deputy.office_phone && <p><Phone size={15} className="mr-1 inline text-sky" />{deputy.office_phone}</p>}
           {deputy.bio && <p className="line-clamp-3 pt-1">{deputy.bio}</p>}
         </div>
-        <Link to={`/signaler?circonscription=${deputy.constituency_id}`} className="block border-t border-slate-100 px-5 py-3 text-sm font-bold text-sky hover:bg-blue-50">Contacter / soumettre une doléance</Link>
+        <span className="block border-t border-slate-100 px-5 py-3 text-sm font-bold text-sky">Voir le mini-site du député</span>
+        </Link>
+        <Link to={`/signaler?circonscription=${deputy.constituency_id}`} className="block border-t border-slate-100 px-5 py-3 text-sm font-bold text-navy hover:bg-blue-50">Soumettre une doléance à cet élu</Link>
       </article>)}
     </div>
   </section>

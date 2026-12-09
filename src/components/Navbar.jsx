@@ -3,8 +3,10 @@ import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 
 const links = [
-  ['/elus', 'Présidence et députés'],
-  ['/travaux', 'Travaux parlementaires'],
+  ['/elus', 'Vos élus'],
+  ['/travaux', 'Travaux'],
+  ['/presse', 'Presse'],
+  ['/pleniere', 'Plénière'],
   ['/doleances', 'Doléances'],
   ['/suivi', 'Suivre un signalement'],
 ]

@@ -2,6 +2,7 @@ import { Check, LogOut, Send, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AdminContentManager from '../components/AdminContentManager.jsx'
+import DeputySiteManager from '../components/DeputySiteManager.jsx'
 import { CATEGORIES, getErrorMessage, STATUSES } from '../lib/data.js'
 import { requireSupabase } from '../lib/supabase.js'
 
@@ -122,6 +123,7 @@ export default function Dashboard({ deputyMode = false }) {
         </div>}
       </article>)}
     </div>
+    {deputyMode && deputyId && <DeputySiteManager deputyId={deputyId} />}
     {!deputyMode && profile.role === 'admin' && <AdminContentManager />}
   </section>
 }

@@ -22,7 +22,8 @@ apkc/
 │   ├── schema.sql
 │   └── migrations/
 │       ├── 20261209_admin_role_bootstrap.sql
-│       └── 20261209_homepage_sections.sql
+│       ├── 20261209_homepage_sections.sql
+│       └── 20261209_press_plenary_deputy_sites.sql
 └── src/
     ├── App.jsx
     ├── main.jsx
@@ -30,6 +31,7 @@ apkc/
     ├── components/
     │   ├── AdminContentManager.jsx
     │   ├── AssemblyVideos.jsx
+    │   ├── DeputySiteManager.jsx
     │   ├── Footer.jsx
     │   └── Navbar.jsx
     ├── i18n/
@@ -47,15 +49,18 @@ apkc/
         ├── Home.jsx
         ├── Login.jsx
         ├── ParliamentaryWork.jsx
+        ├── Plenary.jsx
+        ├── Press.jsx
         ├── SubmitGrievance.jsx
         ├── Tracking.jsx
+        ├── DeputyProfile.jsx
         └── VisitRequest.jsx
 ```
 
 ## Lancement
 
 1. Installer les dépendances avec `npm install`.
-2. Sur un nouveau projet Supabase, exécuter `supabase/schema.sql` dans le SQL Editor. Si le schéma initial du portail a déjà été installé, exécuter les migrations `20261209_homepage_sections.sql` et `20261209_admin_role_bootstrap.sql`.
+2. Sur un nouveau projet Supabase, exécuter `supabase/schema.sql` dans le SQL Editor. Si le schéma initial du portail a déjà été installé, exécuter les migrations de `supabase/migrations/` qui ne l'ont pas encore été.
 3. Copier `.env.example` vers `.env.local` et renseigner l'URL Supabase ainsi que la clé publique `anon`. Pour activer les vidéos, renseigner l'identifiant YouTube officiel de la chaîne dans `VITE_APKC_YOUTUBE_CHANNEL_ID`; l'URL de la chaîne peut être précisée dans `VITE_APKC_YOUTUBE_CHANNEL_URL`.
 4. Créer des comptes d'agents via Supabase Auth. Le trigger crée leur profil avec le rôle `citizen`.
 5. Pour le premier administrateur uniquement, exécuter d'abord la migration `20261209_admin_role_bootstrap.sql` si le projet avait déjà appliqué l'ancien schéma, puis affecter le rôle depuis le SQL Editor :
@@ -80,3 +85,5 @@ Les fichiers `src/i18n/*.json` fournissent les clés prêtes à traduire. Le dic
 La page d'accueil présente les rubriques institutionnelles (vidéos, Présidence et députés, découverte de l'Assemblée, travaux parlementaires et informations pratiques). Les fiches de la Présidence utilisent le champ facultatif `institutional_title` des députés; les titres et textes officiels doivent être validés et publiés par l'administration.
 
 Les demandes de visite scolaire sont envoyées par un adulte référent, sans noms d'élèves, et peuvent être consultées et traitées dans l'espace d'administration, onglet « Visites scolaires ». Les boutons presse et plénière renvoient vers les communiqués et les informations de séance publiés dans les travaux parlementaires.
+
+L'Espace Presse affiche les actualités publiées. La page plénière recueille les demandes d'inscription et rappelle que seule la confirmation du Secrétariat valide la présence. Chaque fiche député dispose d'un mini-site public; le député associé peut gérer sa biographie, ses liens officiels et ses publications (réalisations, interventions et actualités) depuis son tableau de bord. Appliquez `20261209_press_plenary_deputy_sites.sql` pour activer ces fonctionnalités sur une base déjà créée.
