@@ -36,6 +36,7 @@ export default function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/admin" element={<Dashboard />} />
             <Route path="/espace-depute" element={<Dashboard deputyMode />} />
+            <Route path="/:deputySlug" element={<DeputyProfile />} />
             <Route path="*" element={<Home />} />
           </Routes>
         </Suspense>

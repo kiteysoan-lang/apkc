@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getErrorMessage } from '../lib/data.js'
 import { requireSupabase } from '../lib/supabase.js'
+import { extractYouTubeVideoId } from '../lib/youtube.js'
 
 const socialLinks = [
   ['website', 'Site officiel'],
@@ -24,9 +25,11 @@ function safeUrl(value) {
 }
 
 export default function DeputyProfile() {
-  const { deputyId } = useParams()
+  const { deputyId, deputySlug } = useParams()
+  const routeValue = deputySlug ?? deputyId
   const [deputy, setDeputy] = useState(null)
   const [publications, setPublications] = useState([])
+  const [videos, setVideos] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -35,15 +38,28 @@ export default function DeputyProfile() {
     async function load() {
       try {
         const client = requireSupabase()
-        const [deputyResult, publicationResult] = await Promise.all([
-          client.from('deputies').select('id, full_name, institutional_title, constituency_id, political_party, parliamentary_commission, bio, office_address, office_phone, photo_url, social_links, constituencies(name)').eq('id', deputyId).eq('is_active', true).maybeSingle(),
-          client.from('deputy_publications').select('id, category, title, content, image_url, source_url, published_at').eq('deputy_id', deputyId).eq('is_published', true).order('published_at', { ascending: false }).limit(50),
-        ])
+        const deputyQuery = client
+          .from('deputies')
+          .select('id, slug, full_name, institutional_title, constituency_id, political_party, parliamentary_commission, bio, office_address, office_phone, photo_url, social_links, constituencies(name)')
+          .eq('is_active', true)
+          .eq(deputySlug ? 'slug' : 'id', routeValue)
+          .maybeSingle()
+        const deputyResult = await deputyQuery
         if (deputyResult.error) throw deputyResult.error
+        let publicationResult = { data: [], error: null }
+        let videoResult = { data: [], error: null }
+        if (deputyResult.data) {
+          [publicationResult, videoResult] = await Promise.all([
+            client.from('deputy_publications').select('id, category, title, content, image_url, source_url, published_at').eq('deputy_id', deputyResult.data.id).eq('is_published', true).order('published_at', { ascending: false }).limit(50),
+            client.from('deputy_videos').select('id, title, youtube_url, slot').eq('deputy_id', deputyResult.data.id).order('slot'),
+          ])
+        }
         if (publicationResult.error) throw publicationResult.error
+        if (videoResult.error) throw videoResult.error
         if (active) {
           setDeputy(deputyResult.data)
           setPublications(publicationResult.data ?? [])
+          setVideos(videoResult.data ?? [])
         }
       } catch (loadError) {
         if (active) setError(getErrorMessage(loadError))
@@ -53,7 +69,7 @@ export default function DeputyProfile() {
     }
     load()
     return () => { active = false }
-  }, [deputyId])
+  }, [deputyId, deputySlug, routeValue])
 
   if (loading) return <section className="page-shell py-16 text-center text-slate-500">Chargement de la fiche du député…</section>
   if (error || !deputy) {
@@ -116,6 +132,29 @@ export default function DeputyProfile() {
               ))}
             </div>
           </section>
+
+          {videos.length > 0 && <section className="mt-8">
+            <div className="mb-4"><p className="text-xs font-bold uppercase tracking-wider text-sky">Interventions en vidéo</p><h2 className="mt-1 text-2xl font-extrabold text-navy">Vidéos du député</h2></div>
+            <div className="grid gap-4 md:grid-cols-2">
+              {videos.map((video) => {
+                const videoId = extractYouTubeVideoId(video.youtube_url)
+                return videoId ? <article key={video.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  <div className="aspect-video bg-slate-100">
+                    <iframe
+                      className="h-full w-full"
+                      src={`https://www.youtube-nocookie.com/embed/${videoId}`}
+                      title={video.title}
+                      loading="lazy"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  </div>
+                  <h3 className="p-4 font-bold text-navy">{video.title}</h3>
+                </article> : null
+              })}
+            </div>
+          </section>}
         </div>
 
         <aside>

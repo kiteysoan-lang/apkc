@@ -24,7 +24,8 @@ apkc/
 │   └── migrations/
 │       ├── 20261209_admin_role_bootstrap.sql
 │       ├── 20261209_homepage_sections.sql
-│       └── 20261209_press_plenary_deputy_sites.sql
+│       ├── 20261209_press_plenary_deputy_sites.sql
+│       └── 20261210_deputy_slugs_videos.sql
 └── src/
     ├── App.jsx
     ├── main.jsx
@@ -87,4 +88,4 @@ La page d'accueil présente les rubriques institutionnelles (vidéos, Présidenc
 
 Les demandes de visite scolaire sont envoyées par un adulte référent, sans noms d'élèves, et peuvent être consultées et traitées dans l'espace d'administration, onglet « Visites scolaires ». Les boutons presse et plénière renvoient vers les communiqués et les informations de séance publiés dans les travaux parlementaires.
 
-L'Espace Presse affiche les actualités publiées. La page plénière recueille les demandes d'inscription et rappelle que seule la confirmation du Secrétariat valide la présence. Chaque fiche député dispose d'un mini-site public; le député associé peut gérer sa biographie, ses liens officiels et ses publications (réalisations, interventions et actualités) depuis son tableau de bord. Appliquez `20261209_press_plenary_deputy_sites.sql` pour activer ces fonctionnalités sur une base déjà créée.
+L'Espace Presse affiche les actualités publiées. La page plénière recueille les demandes d'inscription et rappelle que seule la confirmation du Secrétariat valide la présence. Chaque fiche député dispose d'un mini-site public à l'adresse `/<slug-du-nom>`; le député associé peut gérer sa biographie, ses liens officiels, ses publications et jusqu'à trois vidéos YouTube depuis son tableau de bord. Appliquez `20261209_press_plenary_deputy_sites.sql` puis `20261210_deputy_slugs_videos.sql` sur une base déjà créée.

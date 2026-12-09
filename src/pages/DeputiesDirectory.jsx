@@ -19,7 +19,7 @@ export default function DeputiesDirectory() {
       try {
         const [locations, result] = await Promise.all([
           fetchConstituencies(),
-          requireSupabase().from('deputies').select('id, full_name, institutional_title, political_party, parliamentary_commission, bio, office_address, office_phone, photo_url, constituency_id, constituencies(name)').eq('is_active', true).order('full_name'),
+          requireSupabase().from('deputies').select('id, slug, full_name, institutional_title, political_party, parliamentary_commission, bio, office_address, office_phone, photo_url, constituency_id, constituencies(name)').eq('is_active', true).order('full_name'),
         ])
         if (result.error) throw result.error
         if (active) { setConstituencies(locations); setDeputies(result.data ?? []) }
@@ -47,7 +47,7 @@ export default function DeputiesDirectory() {
     {!loading && !error && filtered.length === 0 && <p className="mt-6 rounded-xl border border-slate-200 bg-white p-6 text-slate-600">Aucune fiche active ne correspond à ces filtres.</p>}
     <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {filtered.map((deputy) => <article key={deputy.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-        <Link to={`/elus/${deputy.id}`} className="block hover:bg-slate-50">
+        <Link to={`/${deputy.slug}`} className="block hover:bg-slate-50">
         <div className="flex gap-4 p-5">
           {deputy.photo_url ? <img src={deputy.photo_url} alt="" className="h-20 w-20 rounded-xl object-cover" loading="lazy" /> : <div className="grid h-20 w-20 shrink-0 place-items-center rounded-xl bg-blue-50 text-2xl font-black text-sky">{deputy.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('')}</div>}
           <div className="min-w-0"><h2 className="font-extrabold text-navy">{deputy.full_name}</h2>{deputy.institutional_title && <p className="mt-1 text-xs font-bold text-sky">{deputy.institutional_title}</p>}<p className="mt-1 text-sm text-slate-600">{deputy.political_party || 'Parti non renseigné'}</p><p className="mt-1 text-xs font-semibold text-sky">{deputy.parliamentary_commission || 'Commission non renseignée'}</p></div>

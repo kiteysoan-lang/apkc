@@ -2,6 +2,7 @@ import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getErrorMessage } from '../lib/data.js'
 import { requireSupabase } from '../lib/supabase.js'
+import { extractYouTubeVideoId } from '../lib/youtube.js'
 
 const socialFields = [
   ['website', 'Site officiel', 'https://'],
@@ -13,6 +14,7 @@ const socialFields = [
 ]
 
 const emptyPost = { category: 'achievement', title: '', content: '', image_url: '', source_url: '', is_published: true }
+const emptyVideo = { title: '', youtube_url: '' }
 
 function validHttpUrl(value) {
   if (!value) return true
@@ -27,8 +29,11 @@ export default function DeputySiteManager({ deputyId }) {
   const [bio, setBio] = useState('')
   const [socials, setSocials] = useState({})
   const [posts, setPosts] = useState([])
+  const [videos, setVideos] = useState([])
   const [postForm, setPostForm] = useState(emptyPost)
+  const [videoForm, setVideoForm] = useState(emptyVideo)
   const [editingId, setEditingId] = useState('')
+  const [editingVideoId, setEditingVideoId] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -36,15 +41,18 @@ export default function DeputySiteManager({ deputyId }) {
 
   async function refresh() {
     const client = requireSupabase()
-    const [deputyResult, postsResult] = await Promise.all([
+    const [deputyResult, postsResult, videosResult] = await Promise.all([
       client.from('deputies').select('bio, social_links').eq('id', deputyId).single(),
       client.from('deputy_publications').select('id, category, title, content, image_url, source_url, is_published, published_at').eq('deputy_id', deputyId).order('created_at', { ascending: false }),
+      client.from('deputy_videos').select('id, slot, title, youtube_url').eq('deputy_id', deputyId).order('slot'),
     ])
     if (deputyResult.error) throw deputyResult.error
     if (postsResult.error) throw postsResult.error
+    if (videosResult.error) throw videosResult.error
     setBio(deputyResult.data.bio ?? '')
     setSocials(deputyResult.data.social_links ?? {})
     setPosts(postsResult.data ?? [])
+    setVideos(videosResult.data ?? [])
   }
 
   useEffect(() => {
@@ -140,6 +148,69 @@ export default function DeputySiteManager({ deputyId }) {
     finally { setBusy(false) }
   }
 
+  function startEditVideo(video) {
+    setEditingVideoId(video.id)
+    setVideoForm({ title: video.title, youtube_url: video.youtube_url })
+  }
+
+  function clearVideoForm() {
+    setEditingVideoId('')
+    setVideoForm(emptyVideo)
+  }
+
+  async function saveVideo(event) {
+    event.preventDefault()
+    const videoId = extractYouTubeVideoId(videoForm.youtube_url.trim())
+    if (!videoId) {
+      setError('Saisissez un lien YouTube valide (vidéo, Shorts ou direct).')
+      return
+    }
+
+    const currentVideo = videos.find((video) => video.id === editingVideoId)
+    const isEditing = Boolean(currentVideo)
+    const availableSlot = [1, 2, 3].find((slot) => !videos.some((video) => video.slot === slot))
+    if (!currentVideo && !availableSlot) {
+      setError('Les trois emplacements vidéo sont déjà utilisés. Supprimez une vidéo avant d’en ajouter une autre.')
+      return
+    }
+
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const payload = {
+        deputy_id: deputyId,
+        slot: currentVideo?.slot ?? availableSlot,
+        title: videoForm.title.trim(),
+        youtube_url: videoForm.youtube_url.trim(),
+      }
+      const query = editingVideoId
+        ? requireSupabase().from('deputy_videos').update(payload).eq('id', editingVideoId).eq('deputy_id', deputyId)
+        : requireSupabase().from('deputy_videos').insert(payload)
+      const { error: videoError } = await query
+      if (videoError) throw videoError
+      clearVideoForm()
+      await refresh()
+      setNotice(isEditing ? 'Vidéo mise à jour.' : 'Vidéo ajoutée à votre mini-site.')
+    } catch (saveError) { setError(getErrorMessage(saveError)) }
+    finally { setBusy(false) }
+  }
+
+  async function deleteVideo(video) {
+    if (!window.confirm(`Supprimer la vidéo « ${video.title} » ?`)) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const { error: deleteError } = await requireSupabase().from('deputy_videos').delete().eq('id', video.id).eq('deputy_id', deputyId)
+      if (deleteError) throw deleteError
+      await refresh()
+      if (editingVideoId === video.id) clearVideoForm()
+      setNotice('Vidéo supprimée.')
+    } catch (deleteError) { setError(getErrorMessage(deleteError)) }
+    finally { setBusy(false) }
+  }
+
   return (
     <section className="mt-10 border-t border-slate-200 pt-8">
       <p className="text-xs font-bold uppercase tracking-widest text-sky">Gestion de votre mini-site</p>
@@ -172,6 +243,23 @@ export default function DeputySiteManager({ deputyId }) {
               {posts.map((post) => <article key={post.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
                 <div><p className="text-xs font-bold uppercase text-sky">{post.category === 'achievement' ? 'Réalisation' : post.category === 'intervention' ? 'Intervention' : 'Actualité'} · {post.is_published ? 'Publiée' : 'Brouillon'}</p><h4 className="mt-1 font-bold text-navy">{post.title}</h4><p className="mt-1 line-clamp-2 text-sm text-slate-600">{post.content}</p></div>
                 <div className="flex shrink-0 gap-1"><button className="rounded-lg p-2 text-sky hover:bg-blue-50" onClick={() => startEdit(post)} aria-label={`Modifier ${post.title}`}><Pencil size={16} /></button><button className="rounded-lg p-2 text-red-600 hover:bg-red-50" onClick={() => deletePost(post)} disabled={busy} aria-label={`Supprimer ${post.title}`}><Trash2 size={16} /></button></div>
+              </article>)}
+            </div>
+
+            <form onSubmit={saveVideo} className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div><h3 className="font-bold text-navy">{editingVideoId ? 'Modifier une vidéo' : 'Vidéos de vos interventions'}</h3><p className="mt-1 text-xs text-slate-500">{videos.length}/3 emplacements utilisés</p></div>
+                {editingVideoId && <button type="button" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" onClick={clearVideoForm} aria-label="Annuler la modification"><X size={17} /></button>}
+              </div>
+              <label className="field-label">Titre de la vidéo *<input className="field-control" required minLength="3" maxLength="160" value={videoForm.title} onChange={(event) => setVideoForm({ ...videoForm, title: event.target.value })} /></label>
+              <label className="field-label">Lien YouTube *<input className="field-control" type="url" required placeholder="https://www.youtube.com/watch?v=…" value={videoForm.youtube_url} onChange={(event) => setVideoForm({ ...videoForm, youtube_url: event.target.value })} /></label>
+              {!editingVideoId && videos.length >= 3 && <p className="text-sm text-amber-800">Supprimez une vidéo pour libérer un emplacement.</p>}
+              <button disabled={busy || (!editingVideoId && videos.length >= 3)} className="button-primary"><Plus size={16} />{busy ? 'Enregistrement…' : editingVideoId ? 'Enregistrer la vidéo' : 'Ajouter la vidéo'}</button>
+            </form>
+            <div className="space-y-2">
+              {videos.map((video) => <article key={video.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+                <div><p className="text-xs font-bold uppercase text-sky">Vidéo {video.slot}</p><h4 className="mt-1 font-bold text-navy">{video.title}</h4><a className="mt-1 block max-w-full truncate text-sm text-slate-600 hover:text-sky" href={video.youtube_url} target="_blank" rel="noreferrer">{video.youtube_url}</a></div>
+                <div className="flex shrink-0 gap-1"><button className="rounded-lg p-2 text-sky hover:bg-blue-50" onClick={() => startEditVideo(video)} aria-label={`Modifier ${video.title}`}><Pencil size={16} /></button><button className="rounded-lg p-2 text-red-600 hover:bg-red-50" onClick={() => deleteVideo(video)} disabled={busy} aria-label={`Supprimer ${video.title}`}><Trash2 size={16} /></button></div>
               </article>)}
             </div>
           </div>
