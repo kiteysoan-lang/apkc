@@ -17,6 +17,7 @@ apkc/
 ├── README.md
 ├── public/
 │   ├── favicon.svg
+│   ├── apkc-cover.jpeg
 │   └── logo_apkc.webp
 ├── supabase/
 │   ├── schema.sql

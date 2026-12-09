@@ -65,8 +65,15 @@ export default function DeputyProfile() {
 
   return (
     <>
-      <section className="bg-navy text-white">
-        <div className="page-shell grid gap-6 py-10 sm:grid-cols-[auto_1fr] sm:items-center sm:py-14">
+      <section className="relative isolate overflow-hidden bg-navy text-white">
+        <img
+          src="/apkc-cover.jpeg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-navy/95 via-navy/80 to-navy/65" aria-hidden="true" />
+        <div className="page-shell relative z-10 grid min-h-[22rem] gap-6 py-10 sm:grid-cols-[auto_1fr] sm:items-center sm:py-14">
           {deputy.photo_url
             ? <img src={deputy.photo_url} alt="" className="h-32 w-32 rounded-2xl border border-white/20 object-cover sm:h-40 sm:w-40" />
             : <div className="grid h-32 w-32 place-items-center rounded-2xl bg-white/10 text-4xl font-black text-white sm:h-40 sm:w-40">{deputy.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('')}</div>}
