@@ -1,6 +1,7 @@
 import {
   ArrowRight, BookOpen, Building2, CalendarDays, FileCheck2, Landmark,
   MapPin, MessageSquareText, ScrollText, ShieldCheck, Users,
+  BriefcaseBusiness, CalendarCheck, School,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -27,6 +28,30 @@ const discoveryCards = [
     icon: Building2,
     title: 'Patrimoine',
     description: 'Découvrez le siège, les archives et les symboles qui témoignent de la vie institutionnelle de la province.',
+  },
+]
+
+const practicalLinks = [
+  {
+    icon: BriefcaseBusiness,
+    title: 'Espace Presse',
+    description: 'Consultez les communiqués et les informations publiées par l’Assemblée.',
+    to: '/travaux?categorie=Communiqu%C3%A9',
+    action: 'Accéder aux communiqués',
+  },
+  {
+    icon: CalendarCheck,
+    title: 'Assister à une plénière',
+    description: 'Retrouvez les séances et informations relatives aux travaux en plénière.',
+    to: '/travaux?categorie=Pl%C3%A9ni%C3%A8re',
+    action: 'Voir les informations de séance',
+  },
+  {
+    icon: School,
+    title: 'Visiter l’Assemblée',
+    description: 'Les écoles et groupes scolaires peuvent transmettre une demande de visite via ce portail.',
+    to: '/visiter',
+    action: 'Demander une visite scolaire',
   },
 ]
 
@@ -85,7 +110,13 @@ export default function Home() {
           <div className="absolute -right-24 -top-32 h-96 w-96 rounded-full border-[40px] border-white" />
           <div className="absolute -bottom-48 right-1/3 h-96 w-96 rounded-full border-[1px] border-white" />
         </div>
-        <div className="page-shell relative grid gap-8 py-14 md:grid-cols-[1.2fr_0.8fr] md:items-center md:py-20">
+        <img
+          src="/logo_apkc.webp"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[12%] top-1/2 z-0 hidden w-[30rem] -translate-y-1/2 object-contain opacity-[0.12] mix-blend-screen lg:block"
+        />
+        <div className="page-shell relative z-10 grid gap-8 py-14 md:grid-cols-[1.2fr_0.8fr] md:items-center md:py-20">
           <div>
             <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-yellow-300">Institution provinciale · Kongo-Central · RDC</p>
             <h1 className="max-w-2xl text-3xl font-black leading-tight sm:text-5xl">Assemblée provinciale du Kongo-Central</h1>
@@ -238,6 +269,26 @@ export default function Home() {
               <p className="mt-3 text-xs text-slate-500">{new Date(item.created_at).toLocaleDateString('fr-FR')}</p>
             </article>
           ))}
+        </div>
+      </section>
+
+      <section className="bg-white py-14 sm:py-16" id="informations-pratiques">
+        <div className="page-shell">
+          <div className="mb-7">
+            <p className="text-xs font-bold uppercase tracking-wider text-sky">Préparer votre démarche</p>
+            <h2 className="mt-1 text-2xl font-extrabold text-navy sm:text-3xl">Informations pratiques</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Retrouvez les ressources utiles pour les médias, les visiteurs et les établissements scolaires.</p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {practicalLinks.map(({ icon: Icon, title, description, to, action }) => (
+              <article key={title} className="flex flex-col rounded-xl border border-slate-200 bg-paper p-5">
+                <span className="grid h-11 w-11 place-items-center rounded-xl bg-blue-50 text-sky"><Icon size={22} /></span>
+                <h3 className="mt-4 text-lg font-bold text-navy">{title}</h3>
+                <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">{description}</p>
+                <Link to={to} className="mt-5 inline-flex items-center gap-1 text-sm font-bold text-sky hover:underline">{action}<ArrowRight size={15} /></Link>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
     </>

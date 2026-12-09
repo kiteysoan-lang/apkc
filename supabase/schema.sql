@@ -83,6 +83,21 @@ create table if not exists public.parliamentary_updates (
   published_at timestamptz not null default now()
 );
 
+create table if not exists public.visit_requests (
+  id uuid primary key default gen_random_uuid(),
+  school_name text not null check (char_length(school_name) between 2 and 200),
+  contact_name text not null check (char_length(contact_name) between 1 and 160),
+  contact_phone text not null check (char_length(contact_phone) between 5 and 30),
+  contact_email text check (contact_email is null or char_length(contact_email) <= 254),
+  student_count integer not null check (student_count between 1 and 300),
+  student_level text not null check (char_length(student_level) between 1 and 120),
+  preferred_date date,
+  message text check (message is null or char_length(message) <= 1500),
+  status text not null default 'pending' check (status in ('pending', 'contacted', 'approved', 'rejected')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 alter table public.parliamentary_updates
   drop constraint if exists parliamentary_updates_category_check;
 alter table public.parliamentary_updates
@@ -184,6 +199,7 @@ set search_path = ''
 as $$
 begin
   if (new.role is distinct from old.role or new.id is distinct from old.id)
+     and current_user not in ('postgres', 'supabase_admin')
      and not public.is_admin() then
     raise exception 'Seul un administrateur peut modifier le rôle d''un profil.';
   end if;
@@ -206,6 +222,11 @@ begin
   return new;
 end;
 $$;
+
+drop trigger if exists visit_requests_set_updated_at on public.visit_requests;
+create trigger visit_requests_set_updated_at
+  before update on public.visit_requests
+  for each row execute function public.set_updated_at();
 
 drop trigger if exists grievances_set_updated_at on public.grievances;
 create trigger grievances_set_updated_at
@@ -392,6 +413,7 @@ alter table public.deputies enable row level security;
 alter table public.grievances enable row level security;
 alter table public.grievance_responses enable row level security;
 alter table public.parliamentary_updates enable row level security;
+alter table public.visit_requests enable row level security;
 alter table public.grievance_votes enable row level security;
 
 create policy "Circonscriptions visibles publiquement" on public.constituencies
@@ -446,6 +468,14 @@ create policy "Actualités publiées visibles" on public.parliamentary_updates
 create policy "Administration gère les actualités" on public.parliamentary_updates
   for all using (public.is_moderator()) with check (public.is_moderator());
 
+create policy "Le public transmet une demande de visite scolaire" on public.visit_requests
+  for insert to anon, authenticated
+  with check (status = 'pending');
+create policy "Le personnel consulte et traite les visites" on public.visit_requests
+  for all to authenticated
+  using (public.is_moderator())
+  with check (public.is_moderator());
+
 create policy "Un utilisateur consulte ses propres appuis" on public.grievance_votes
   for select using (voter_id = (select auth.uid()));
 create policy "Un utilisateur appuie une doléance publique" on public.grievance_votes
@@ -485,6 +515,10 @@ grant select, update on public.profiles to authenticated;
 grant select, insert on public.grievance_responses to authenticated;
 grant select, insert, delete on public.grievance_votes to authenticated;
 grant select, insert, update, delete on public.constituencies, public.deputies, public.parliamentary_updates to authenticated;
+revoke insert on public.visit_requests from anon, authenticated;
+grant insert (school_name, contact_name, contact_phone, contact_email, student_count, student_level, preferred_date, message)
+  on public.visit_requests to anon, authenticated;
+grant select, update on public.visit_requests to authenticated;
 grant insert, select on storage.objects to anon, authenticated;
 
 revoke all on function public.submit_grievance(uuid, text, text, text, text, text, text) from public;

@@ -21,6 +21,7 @@ apkc/
 ├── supabase/
 │   ├── schema.sql
 │   └── migrations/
+│       ├── 20261209_admin_role_bootstrap.sql
 │       └── 20261209_homepage_sections.sql
 └── src/
     ├── App.jsx
@@ -47,22 +48,25 @@ apkc/
         ├── Login.jsx
         ├── ParliamentaryWork.jsx
         ├── SubmitGrievance.jsx
-        └── Tracking.jsx
+        ├── Tracking.jsx
+        └── VisitRequest.jsx
 ```
 
 ## Lancement
 
 1. Installer les dépendances avec `npm install`.
-2. Sur un nouveau projet Supabase, exécuter `supabase/schema.sql` dans le SQL Editor. Si le schéma initial du portail a déjà été installé, exécuter `supabase/migrations/20261209_homepage_sections.sql` à la place.
+2. Sur un nouveau projet Supabase, exécuter `supabase/schema.sql` dans le SQL Editor. Si le schéma initial du portail a déjà été installé, exécuter les migrations `20261209_homepage_sections.sql` et `20261209_admin_role_bootstrap.sql`.
 3. Copier `.env.example` vers `.env.local` et renseigner l'URL Supabase ainsi que la clé publique `anon`. Pour activer les vidéos, renseigner l'identifiant YouTube officiel de la chaîne dans `VITE_APKC_YOUTUBE_CHANNEL_ID`; l'URL de la chaîne peut être précisée dans `VITE_APKC_YOUTUBE_CHANNEL_URL`.
 4. Créer des comptes d'agents via Supabase Auth. Le trigger crée leur profil avec le rôle `citizen`.
-5. Pour le premier administrateur uniquement, affecter le rôle via le SQL Editor (remplacer l'adresse) :
+5. Pour le premier administrateur uniquement, exécuter d'abord la migration `20261209_admin_role_bootstrap.sql` si le projet avait déjà appliqué l'ancien schéma, puis affecter le rôle depuis le SQL Editor :
 
    ```sql
    update public.profiles
    set role = 'admin'
-   where id = (select id from auth.users where email = 'admin@example.org');
+   where id = (select id from auth.users where email = 'votre-adresse@example.org');
    ```
+
+   Le SQL Editor utilise le rôle d'administration de la base; le trigger autorise ce rôle à amorcer le premier compte. Les utilisateurs de l'application ne peuvent toujours pas modifier leur propre rôle.
 
 6. Associer les comptes des députés dans `public.deputies.profile_id` et leur circonscription. Les rôles ne sont pas modifiables depuis l'interface.
 7. Lancer `npm run dev`. `npm run build` valide la compilation de production.
@@ -73,4 +77,6 @@ Les preuves sont stockées dans un bucket privé. Elles ne sont lisibles qu'apr�
 
 Les fichiers `src/i18n/*.json` fournissent les clés prêtes à traduire. Le dictionnaire Kikongo doit être revu par des locuteurs avant activation dans l'interface.
 
-La page d'accueil présente les rubriques institutionnelles (vidéos, Présidence et députés, découverte de l'Assemblée et travaux parlementaires). Les fiches de la Présidence utilisent le champ facultatif `institutional_title` des députés; les titres et textes officiels doivent être validés et publiés par l'administration.
+La page d'accueil présente les rubriques institutionnelles (vidéos, Présidence et députés, découverte de l'Assemblée, travaux parlementaires et informations pratiques). Les fiches de la Présidence utilisent le champ facultatif `institutional_title` des députés; les titres et textes officiels doivent être validés et publiés par l'administration.
+
+Les demandes de visite scolaire sont envoyées par un adulte référent, sans noms d'élèves, et peuvent être consultées et traitées dans l'espace d'administration, onglet « Visites scolaires ». Les boutons presse et plénière renvoient vers les communiqués et les informations de séance publiés dans les travaux parlementaires.

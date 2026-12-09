@@ -29,6 +29,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   margin-inline: auto;
 }
 
+.video-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+.video-panel {
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .video-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @layer components {
   .field-label {
     @apply flex flex-col gap-2 text-sm font-semibold text-slate-700;

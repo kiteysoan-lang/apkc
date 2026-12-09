@@ -9,6 +9,7 @@ import ParliamentaryWork from './pages/ParliamentaryWork.jsx'
 import SubmitGrievance from './pages/SubmitGrievance.jsx'
 import Grievances from './pages/Grievances.jsx'
 import Tracking from './pages/Tracking.jsx'
+import VisitRequest from './pages/VisitRequest.jsx'
 
 export default function App() {
   return (
@@ -22,6 +23,7 @@ export default function App() {
           <Route path="/doleances" element={<Grievances />} />
           <Route path="/suivi" element={<Tracking />} />
           <Route path="/travaux" element={<ParliamentaryWork />} />
+          <Route path="/visiter" element={<VisitRequest />} />
           <Route path="/login" element={<Login />} />
           <Route path="/admin" element={<Dashboard />} />
           <Route path="/espace-depute" element={<Dashboard deputyMode />} />
