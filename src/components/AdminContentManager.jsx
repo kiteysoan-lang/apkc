@@ -143,10 +143,12 @@ export default function AdminContentManager() {
     finally { setBusy(false) }
   }
 
-  async function createDeputyAccount(deputy) {
-    const email = getDefaultDeputyEmail(deputy)
-    const accountEmail = deputy.institutional_email || email
-    if (!window.confirm(`Créer un accès pour ${deputy.full_name} (${accountEmail}) ?`)) return
+  async function manageDeputyAccount(deputy, action) {
+    const accountEmail = deputy.institutional_email || getDefaultDeputyEmail(deputy)
+    const confirmation = action === 'reset'
+      ? `Réinitialiser l’accès de ${deputy.full_name} ? Un nouveau mot de passe temporaire sera généré.`
+      : `Créer un accès pour ${deputy.full_name} (${accountEmail}) ?`
+    if (!window.confirm(confirmation)) return
     setBusy(true)
     setError('')
     setNotice('')
@@ -154,20 +156,38 @@ export default function AdminContentManager() {
     setCredentialsCopied(false)
     try {
       const { data, error: createError } = await requireSupabase().functions.invoke('create-deputy-account', {
-        body: { deputy_id: deputy.id },
+        body: { deputy_id: deputy.id, action },
       })
       if (createError) throw createError
-      if (!data?.account?.email || !data?.account?.temporary_password) {
-        throw new Error('Le compte a été créé, mais les informations temporaires ne sont pas disponibles. Contactez l’administrateur technique.')
+      const returnedAccount = data?.account ?? data?.credentials ?? data
+      const email = returnedAccount?.email
+      const temporaryPassword = returnedAccount?.temporary_password ?? returnedAccount?.temporaryPassword
+      if (!email || !temporaryPassword) {
+        if (action === 'create') {
+          try {
+            await refresh()
+          } catch (refreshError) {
+            throw new Error(`La réponse ne contient pas les identifiants temporaires et la liste n’a pas pu être actualisée : ${getErrorMessage(refreshError)}`)
+          }
+          throw new Error('La réponse de la fonction ne contient pas les identifiants temporaires. Si le compte est associé, déployez la fonction mise à jour puis utilisez « Réinitialiser l’accès ».')
+        }
+        throw new Error('La réinitialisation n’a pas renvoyé les identifiants temporaires. Redéployez la fonction puis réessayez.')
       }
-      setAccountCredentials(data.account)
+      const credentials = {
+        full_name: returnedAccount.full_name || deputy.full_name,
+        email,
+        temporary_password: temporaryPassword,
+      }
+      setAccountCredentials(credentials)
       setDeputies((current) => current.map((item) => item.id === deputy.id
-        ? { ...item, profile_id: 'created', institutional_email: data.account.email }
+        ? { ...item, profile_id: item.profile_id || 'created', institutional_email: email }
         : item))
-      setNotice(`Compte créé pour ${deputy.full_name}. Le mot de passe temporaire ne sera plus consultable après fermeture de cet écran.`)
+      setNotice(action === 'reset'
+        ? `Accès réinitialisé pour ${deputy.full_name}. Le nouveau mot de passe temporaire ne sera plus consultable après fermeture de cet écran.`
+        : `Compte créé pour ${deputy.full_name}. Le mot de passe temporaire ne sera plus consultable après fermeture de cet écran.`)
       await refresh()
-    } catch (createError) {
-      setError(getErrorMessage(createError))
+    } catch (accountError) {
+      setError(getErrorMessage(accountError))
     } finally {
       setBusy(false)
     }
@@ -268,7 +288,8 @@ export default function AdminContentManager() {
         {deputies.map((deputy) => <article key={deputy.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
           <div><p className="font-bold text-navy">{deputy.full_name}</p><p className="text-sm text-slate-500">{deputy.institutional_title ? `${deputy.institutional_title} · ` : ''}{deputy.constituencies?.name} · {deputy.is_active ? 'Actif' : 'Archivé'}</p><p className="mt-1 text-xs text-slate-500">{getDeputyEmail(deputy)}</p>{deputy.profile_id && <p className="mt-1 text-xs font-semibold text-green-700">Compte associé</p>}</div>
           <div className="flex gap-1">
-            {!deputy.profile_id && deputy.is_active && <button className="button-secondary px-3 py-2" onClick={() => createDeputyAccount(deputy)} disabled={busy} aria-label={`Créer un compte pour ${deputy.full_name}`}><KeyRound size={16} /><span className="hidden sm:inline">Créer l’accès</span></button>}
+            {!deputy.profile_id && deputy.is_active && <button className="button-secondary px-3 py-2" onClick={() => manageDeputyAccount(deputy, 'create')} disabled={busy} aria-label={`Créer un compte pour ${deputy.full_name}`}><KeyRound size={16} /><span className="hidden sm:inline">Créer l’accès</span></button>}
+            {deputy.profile_id && deputy.is_active && <button className="button-secondary px-3 py-2" onClick={() => manageDeputyAccount(deputy, 'reset')} disabled={busy} aria-label={`Réinitialiser l’accès de ${deputy.full_name}`}><KeyRound size={16} /><span className="hidden sm:inline">Réinitialiser l’accès</span></button>}
             <button className="rounded-lg p-2 text-sky hover:bg-blue-50" onClick={() => startEdit(deputy)} aria-label={`Modifier ${deputy.full_name}`}><Pencil size={17} /></button>
             <button className="rounded-lg p-2 text-red-600 hover:bg-red-50" onClick={() => deleteDeputy(deputy)} disabled={busy} aria-label={`Supprimer ${deputy.full_name}`}><Trash2 size={17} /></button>
           </div>
