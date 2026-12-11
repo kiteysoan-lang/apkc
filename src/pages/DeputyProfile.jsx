@@ -73,7 +73,7 @@ export default function DeputyProfile() {
         const client = requireSupabase()
         const deputyQuery = client
           .from('deputies')
-          .select('id, slug, full_name, institutional_email, institutional_title, constituency_id, political_party, parliamentary_commission, commission_url, bio, birth_date, birth_territory, profession, other_assembly_functions, parliamentary_assistant, office_address, constituency_address, office_phone, photo_url, social_links, constituencies(name)')
+          .select('id, slug, full_name, last_name, post_name, institutional_email, institutional_title, constituency_id, political_party, parliamentary_commission, commission_url, bio, birth_date, birth_territory, profession, other_assembly_functions, parliamentary_assistant, office_address, constituency_address, office_phone, photo_url, social_links, constituencies(name)')
           .eq('is_active', true)
           .eq(deputySlug ? 'slug' : 'id', routeValue)
           .maybeSingle()

@@ -24,6 +24,18 @@ create table if not exists public.deputies (
   id uuid primary key default gen_random_uuid(),
   profile_id uuid unique references public.profiles(id) on delete set null,
   full_name text not null,
+  last_name text,
+  post_name text,
+  first_name text,
+  constraint deputies_structured_name_fields_check
+    check (
+      (last_name is null and post_name is null and first_name is null)
+      or (
+        nullif(btrim(last_name), '') is not null
+        and nullif(btrim(post_name), '') is not null
+        and nullif(btrim(first_name), '') is not null
+      )
+    ),
   slug text not null,
   institutional_email text,
   constraint deputies_institutional_email_format_check
@@ -49,6 +61,9 @@ create table if not exists public.deputies (
 );
 
 alter table public.deputies add column if not exists institutional_title text;
+alter table public.deputies add column if not exists last_name text;
+alter table public.deputies add column if not exists post_name text;
+alter table public.deputies add column if not exists first_name text;
 alter table public.deputies add column if not exists institutional_email text;
 alter table public.deputies add column if not exists social_links jsonb not null default '{}'::jsonb;
 alter table public.deputies add column if not exists slug text;
@@ -62,6 +77,24 @@ alter table public.deputies add column if not exists constituency_address text;
 
 do $$
 begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.deputies'::regclass
+      and conname = 'deputies_structured_name_fields_check'
+  ) then
+    alter table public.deputies
+      add constraint deputies_structured_name_fields_check
+      check (
+        (last_name is null and post_name is null and first_name is null)
+        or (
+          nullif(btrim(last_name), '') is not null
+          and nullif(btrim(post_name), '') is not null
+          and nullif(btrim(first_name), '') is not null
+        )
+      );
+  end if;
+
   if not exists (
     select 1
     from pg_constraint

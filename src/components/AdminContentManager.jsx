@@ -6,7 +6,7 @@ import { UPDATE_CATEGORIES } from '../lib/parliament.js'
 import { requireSupabase } from '../lib/supabase.js'
 
 const emptyDeputy = {
-  full_name: '', institutional_email: '', institutional_title: '', constituency_id: '', political_party: '', parliamentary_commission: '',
+  last_name: '', post_name: '', first_name: '', institutional_email: '', institutional_title: '', constituency_id: '', political_party: '', parliamentary_commission: '',
   bio: '', office_address: '', office_phone: '', photo_url: '', is_active: true,
 }
 const emptyUpdate = { title: '', summary: '', document_url: '', category: UPDATE_CATEGORIES[0] }
@@ -22,6 +22,8 @@ export default function AdminContentManager() {
   const [deputyForm, setDeputyForm] = useState(emptyDeputy)
   const [updateForm, setUpdateForm] = useState(emptyUpdate)
   const [editingId, setEditingId] = useState('')
+  const [editingFullName, setEditingFullName] = useState('')
+  const [editingLegacyName, setEditingLegacyName] = useState(false)
   const [editingAccountExists, setEditingAccountExists] = useState(false)
   const [accountCredentials, setAccountCredentials] = useState(null)
   const [credentialsCopied, setCredentialsCopied] = useState(false)
@@ -34,7 +36,7 @@ export default function AdminContentManager() {
     const client = requireSupabase()
     const [locations, deputyResult, updateResult, visitResult, plenaryResult] = await Promise.all([
       fetchConstituencies(),
-      client.from('deputies').select('id, profile_id, slug, full_name, institutional_email, institutional_title, constituency_id, political_party, parliamentary_commission, bio, office_address, office_phone, photo_url, is_active, constituencies(name)').order('full_name'),
+      client.from('deputies').select('id, profile_id, slug, full_name, last_name, post_name, first_name, institutional_email, institutional_title, constituency_id, political_party, parliamentary_commission, bio, office_address, office_phone, photo_url, is_active, constituencies(name)').order('full_name'),
       client.from('parliamentary_updates').select('id, title, summary, document_url, category, published_at').order('published_at', { ascending: false }),
       client.from('visit_requests').select('id, school_name, contact_name, contact_phone, contact_email, student_count, student_level, preferred_date, message, status, created_at').order('created_at', { ascending: false }),
       client.from('plenary_registrations').select('id, full_name, organization, email, phone, requested_date, attendee_count, purpose, status, created_at').order('created_at', { ascending: false }),
@@ -58,9 +60,13 @@ export default function AdminContentManager() {
 
   function startEdit(deputy) {
     setEditingId(deputy.id)
+    setEditingFullName(deputy.full_name)
+    setEditingLegacyName(!(deputy.last_name && deputy.post_name && deputy.first_name))
     setEditingAccountExists(Boolean(deputy.profile_id))
     setDeputyForm({
-      full_name: deputy.full_name,
+      last_name: deputy.last_name ?? '',
+      post_name: deputy.post_name ?? '',
+      first_name: deputy.first_name ?? '',
       institutional_email: deputy.institutional_email ?? '',
       institutional_title: deputy.institutional_title ?? '',
       constituency_id: deputy.constituency_id,
@@ -76,6 +82,8 @@ export default function AdminContentManager() {
 
   function clearDeputyForm() {
     setEditingId('')
+    setEditingFullName('')
+    setEditingLegacyName(false)
     setEditingAccountExists(false)
     setDeputyForm(emptyDeputy)
   }
@@ -87,9 +95,18 @@ export default function AdminContentManager() {
     setError('')
     setNotice('')
     try {
+      const nameParts = [deputyForm.last_name, deputyForm.post_name, deputyForm.first_name].map((part) => part.trim())
+      const populatedNameParts = nameParts.filter(Boolean).length
+      if (populatedNameParts !== 3 && (populatedNameParts !== 0 || !editingId || !editingLegacyName)) {
+        throw new Error('Renseignez le Nom, le Postnom et le Prénom du député.')
+      }
+      const fullName = populatedNameParts === 3 ? nameParts.join(' ') : editingFullName
       const payload = {
         ...deputyForm,
-        full_name: deputyForm.full_name.trim(),
+        full_name: fullName,
+        last_name: populatedNameParts === 3 ? nameParts[0] : null,
+        post_name: populatedNameParts === 3 ? nameParts[1] : null,
+        first_name: populatedNameParts === 3 ? nameParts[2] : null,
         institutional_email: deputyForm.institutional_email.trim().toLowerCase() || null,
         institutional_title: deputyForm.institutional_title.trim() || null,
         political_party: deputyForm.political_party.trim() || null,
@@ -127,7 +144,7 @@ export default function AdminContentManager() {
   }
 
   async function createDeputyAccount(deputy) {
-    const email = getDefaultDeputyEmail(deputy.full_name)
+    const email = getDefaultDeputyEmail(deputy)
     const accountEmail = deputy.institutional_email || email
     if (!window.confirm(`Créer un accès pour ${deputy.full_name} (${accountEmail}) ?`)) return
     setBusy(true)
@@ -259,10 +276,14 @@ export default function AdminContentManager() {
       </div>
       <form className="space-y-3 rounded-xl border border-slate-200 bg-white p-4" onSubmit={saveDeputy}>
         <div className="flex items-center justify-between"><h3 className="font-bold text-navy">{editingId ? 'Modifier la fiche' : 'Ajouter un député'}</h3>{editingId && <button type="button" onClick={clearDeputyForm} aria-label="Annuler la modification"><X size={17} /></button>}</div>
-        <label className="field-label">Nom complet *<input className="field-control" required maxLength="160" value={deputyForm.full_name} onChange={(event) => setDeputyForm({ ...deputyForm, full_name: event.target.value })} /></label>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="field-label">Nom{!editingLegacyName && ' *'}<input className="field-control" required={!editingLegacyName} maxLength="100" value={deputyForm.last_name} onChange={(event) => setDeputyForm({ ...deputyForm, last_name: event.target.value })} /></label>
+          <label className="field-label">Postnom{!editingLegacyName && ' *'}<input className="field-control" required={!editingLegacyName} maxLength="100" value={deputyForm.post_name} onChange={(event) => setDeputyForm({ ...deputyForm, post_name: event.target.value })} /></label>
+          <label className="field-label">Prénom{!editingLegacyName && ' *'}<input className="field-control" required={!editingLegacyName} maxLength="100" value={deputyForm.first_name} onChange={(event) => setDeputyForm({ ...deputyForm, first_name: event.target.value })} /></label>
+        </div>
         <label className="field-label">Adresse e-mail institutionnelle
           <input className="field-control" type="email" autoComplete="email" maxLength="254" value={deputyForm.institutional_email} onChange={(event) => setDeputyForm({ ...deputyForm, institutional_email: event.target.value })} placeholder="nompostnom@apkc.cd" disabled={editingAccountExists} />
-          <span className="mt-1 text-xs font-normal text-slate-500">{editingAccountExists ? 'L’adresse est liée au compte déjà créé.' : `Laissez vide pour générer ${getDefaultDeputyEmail(deputyForm.full_name) || 'nompostnom@apkc.cd'} automatiquement.`}</span>
+          <span className="mt-1 text-xs font-normal text-slate-500">{editingAccountExists ? 'L’adresse est liée au compte déjà créé.' : `Laissez vide pour générer ${getDefaultDeputyEmail({ ...deputyForm, full_name: editingFullName }) || 'nompostnom@apkc.cd'} automatiquement.`}</span>
         </label>
         <label className="field-label">Fonction au Bureau / à la Présidence<input className="field-control" maxLength="120" value={deputyForm.institutional_title} onChange={(event) => setDeputyForm({ ...deputyForm, institutional_title: event.target.value })} placeholder="Ex. Président, Vice-présidente" /></label>
         <label className="field-label">Circonscription *<select className="field-control" required value={deputyForm.constituency_id} onChange={(event) => setDeputyForm({ ...deputyForm, constituency_id: event.target.value })}><option value="">Choisir</option>{constituencies.map((place) => <option key={place.id} value={place.id}>{place.name}</option>)}</select></label>

@@ -65,14 +65,17 @@ Deno.serve(async (request) => {
 
   const { data: deputy, error: deputyError } = await adminClient
     .from('deputies')
-    .select('id, full_name, institutional_email, profile_id, is_active')
+    .select('id, full_name, last_name, post_name, institutional_email, profile_id, is_active')
     .eq('id', payload.deputy_id)
     .maybeSingle()
   if (deputyError) return respond({ error: 'Impossible de charger la fiche du député.' }, 500)
   if (!deputy || !deputy.is_active) return respond({ error: 'Cette fiche de député est introuvable ou inactive.' }, 404)
   if (deputy.profile_id) return respond({ error: 'Un compte est déjà associé à ce député.' }, 409)
 
-  const localPart = deputy.full_name
+  const emailName = deputy.last_name && deputy.post_name
+    ? `${deputy.last_name}${deputy.post_name}`
+    : deputy.full_name
+  const localPart = emailName
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
