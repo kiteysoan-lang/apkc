@@ -37,9 +37,13 @@ export default function Login() {
       } else {
         const { data, error: authError } = await client.auth.signInWithPassword({ email, password })
         if (authError) throw authError
-        const { data: profile, error: profileError } = await client.from('profiles').select('role').eq('id', data.user.id).single()
+        const { data: profile, error: profileError } = await client.from('profiles').select('role, must_change_password').eq('id', data.user.id).single()
         if (profileError) throw profileError
-        navigate(profile.role === 'deputy' ? '/espace-depute' : ['admin', 'moderator'].includes(profile.role) ? '/admin' : '/', { replace: true })
+        if (profile.must_change_password) {
+          navigate('/changer-mot-de-passe', { replace: true })
+        } else {
+          navigate(profile.role === 'deputy' ? '/espace-depute' : ['admin', 'moderator'].includes(profile.role) ? '/admin' : '/', { replace: true })
+        }
       }
     } catch (loginError) {
       setError(getErrorMessage(loginError))

@@ -12,11 +12,13 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text,
   role text not null default 'citizen' check (role in ('citizen', 'deputy', 'moderator', 'admin')),
+  must_change_password boolean not null default false,
   constituency_id uuid references public.constituencies(id) on delete set null,
   phone_number text,
   avatar_url text,
   created_at timestamptz not null default now()
 );
+alter table public.profiles add column if not exists must_change_password boolean not null default false;
 
 create table if not exists public.deputies (
   id uuid primary key default gen_random_uuid(),
@@ -292,10 +294,13 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if (new.role is distinct from old.role or new.id is distinct from old.id)
-     and current_user not in ('postgres', 'supabase_admin')
-     and not public.is_admin() then
-    raise exception 'Seul un administrateur peut modifier le rôle d''un profil.';
+  if new.role is distinct from old.role
+     or new.id is distinct from old.id
+     or new.must_change_password is distinct from old.must_change_password then
+    if current_user in ('postgres', 'supabase_admin', 'service_role') or public.is_admin() then
+      return new;
+    end if;
+    raise exception 'Seul un administrateur peut modifier les rôles et les privilèges du profil.';
   end if;
   return new;
 end;
@@ -312,7 +317,7 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if public.is_admin() or current_user in ('postgres', 'supabase_admin') then
+  if public.is_admin() or current_user in ('postgres', 'supabase_admin', 'service_role') then
     return new;
   end if;
 

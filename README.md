@@ -24,12 +24,18 @@ apkc/
 │   └── logo_apkc.webp
 ├── supabase/
 │   ├── schema.sql
+│   ├── functions/
+│   │   ├── change-first-password/
+│   │   │   └── index.ts
+│   │   └── create-deputy-account/
+│   │       └── index.ts
 │   └── migrations/
 │       ├── 20261209_admin_role_bootstrap.sql
 │       ├── 20261209_homepage_sections.sql
 │       ├── 20261209_press_plenary_deputy_sites.sql
 │       ├── 20261210_deputy_slugs_videos.sql
-│       └── 20261211_deputy_profile_details.sql
+│       ├── 20261211_deputy_profile_details.sql
+│       └── 20261212_deputy_first_login_password.sql
 └── src/
     ├── App.jsx
     ├── main.jsx
@@ -38,6 +44,7 @@ apkc/
     │   ├── AdminContentManager.jsx
     │   ├── AssemblyVideos.jsx
     │   ├── DeputySiteManager.jsx
+    │   ├── FirstLoginRedirect.jsx
     │   ├── Footer.jsx
     │   ├── InstallAppButton.jsx
     │   └── Navbar.jsx
@@ -52,6 +59,7 @@ apkc/
     │   └── youtube.js
     └── pages/
         ├── Dashboard.jsx
+        ├── ChangeFirstPassword.jsx
         ├── DeputiesDirectory.jsx
         ├── Grievances.jsx
         ├── Home.jsx
@@ -71,7 +79,7 @@ apkc/
 1. Installer les dépendances avec `npm install`.
 2. Sur un nouveau projet Supabase, exécuter `supabase/schema.sql` dans le SQL Editor. Si le schéma initial du portail a déjà été installé, exécuter les migrations de `supabase/migrations/` qui ne l'ont pas encore été.
 3. Copier `.env.example` vers `.env.local` et renseigner l'URL Supabase ainsi que la clé publique `anon`. Pour activer les vidéos, renseigner l'identifiant YouTube officiel de la chaîne dans `VITE_APKC_YOUTUBE_CHANNEL_ID`; l'URL de la chaîne peut être précisée dans `VITE_APKC_YOUTUBE_CHANNEL_URL`. Pour afficher la visite 360°, ajouter l'URL HTTPS d'intégration fournie par l'hébergeur du panorama dans `VITE_APKC_VIRTUAL_TOUR_URL`.
-4. Créer des comptes d'agents via Supabase Auth. Le trigger crée leur profil avec le rôle `citizen`.
+4. Créer les comptes des administrateurs et modérateurs via Supabase Auth. Le trigger crée leur profil avec le rôle `citizen`.
 5. Pour le premier administrateur uniquement, exécuter d'abord la migration `20261209_admin_role_bootstrap.sql` si le projet avait déjà appliqué l'ancien schéma, puis affecter le rôle depuis le SQL Editor :
 
    ```sql
@@ -82,8 +90,10 @@ apkc/
 
    Le SQL Editor utilise le rôle d'administration de la base; le trigger autorise ce rôle à amorcer le premier compte. Les utilisateurs de l'application ne peuvent toujours pas modifier leur propre rôle.
 
-6. Associer les comptes des députés dans `public.deputies.profile_id` et leur circonscription. Les rôles ne sont pas modifiables depuis l'interface.
+6. Créer les fiches des députés dans l'administration; leurs comptes se créent ensuite avec le bouton « Créer l'accès ». Les rôles ne sont pas modifiables depuis l'interface.
 7. Lancer `npm run dev`. `npm run build` valide la compilation de production.
+
+Pour les comptes des députés, appliquer également `20261212_deputy_first_login_password.sql` sur une base déjà créée, puis déployer les fonctions Edge `create-deputy-account` et `change-first-password`. Configurer `SUPABASE_SERVICE_ROLE_KEY` comme secret Supabase Edge Function uniquement (jamais dans `.env.local` ni dans le frontend). Dans l'administration, créer d'abord la fiche du député puis cliquer sur « Créer l'accès ». Un mot de passe temporaire aléatoire s'affiche une seule fois; le député doit le remplacer à sa première connexion.
 
 La clé `service_role` ne doit jamais être utilisée dans le navigateur. Les profils agents, les fiches publiques et les catégories administratives doivent être vérifiés et renseignés avant la mise en production. Les secteurs/communes des territoires sont laissés à compléter avec les référentiels locaux officiels; les trois communes de Matadi et de Boma sont préremplies.
 
@@ -95,7 +105,7 @@ La page d'accueil présente les rubriques institutionnelles (vidéos, Présidenc
 
 Les demandes de visite scolaire sont envoyées par un adulte référent, sans noms d'élèves, et peuvent être consultées et traitées dans l'espace d'administration, onglet « Visites scolaires ». Les boutons presse et plénière renvoient vers les communiqués et les informations de séance publiés dans les travaux parlementaires.
 
-L'Espace Presse affiche les actualités publiées. La page plénière recueille les demandes d'inscription et rappelle que seule la confirmation du Secrétariat valide la présence. Chaque fiche député dispose d'un mini-site public à l'adresse `/<slug-du-nom>`; le député associé peut gérer ses renseignements biographiques, les noms de ses collaborateurs (un nom par ligne), ses fonctions, ses adresses, ses liens officiels, ses publications et jusqu'à quatre vidéos YouTube récentes (commission ou séance) depuis son tableau de bord. Son adresse de contact affichée est générée sous la forme `<slug>@apkc.cd`; l'adresse doit être créée ou redirigée par l'administrateur du domaine pour recevoir les messages. Appliquez `20261209_press_plenary_deputy_sites.sql`, puis `20261210_deputy_slugs_videos.sql` et `20261211_deputy_profile_details.sql` sur une base déjà créée.
+L'Espace Presse affiche les actualités publiées. La page plénière recueille les demandes d'inscription et rappelle que seule la confirmation du Secrétariat valide la présence. Chaque fiche député dispose d'un mini-site public à l'adresse `/<slug-du-nom>`; le député associé peut gérer ses renseignements biographiques, les noms de ses collaborateurs (un nom par ligne), ses fonctions, ses adresses, ses liens officiels, ses publications et jusqu'à quatre vidéos YouTube récentes (commission ou séance) depuis son tableau de bord. Son adresse de contact affichée est générée sous la forme `<slug>@apkc.cd`; l'adresse doit être créée ou redirigée par l'administrateur du domaine pour recevoir les messages. Sur une base existante, appliquez les migrations dans l'ordre, dont `20261209_press_plenary_deputy_sites.sql`, `20261210_deputy_slugs_videos.sql`, `20261211_deputy_profile_details.sql` et `20261212_deputy_first_login_password.sql`.
 
 La route `/visite-360` accueille la visite virtuelle de la nouvelle Assemblée. Elle affiche un lecteur intégré uniquement lorsque `VITE_APKC_VIRTUAL_TOUR_URL` contient une URL HTTPS d'intégration valide; sans panorama officiel configuré, elle indique que la visite est en préparation.
 

@@ -1,4 +1,4 @@
-import { Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Check, Copy, KeyRound, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { fetchConstituencies, getErrorMessage } from '../lib/data.js'
 import { UPDATE_CATEGORIES } from '../lib/parliament.js'
@@ -21,6 +21,8 @@ export default function AdminContentManager() {
   const [deputyForm, setDeputyForm] = useState(emptyDeputy)
   const [updateForm, setUpdateForm] = useState(emptyUpdate)
   const [editingId, setEditingId] = useState('')
+  const [accountCredentials, setAccountCredentials] = useState(null)
+  const [credentialsCopied, setCredentialsCopied] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -30,7 +32,7 @@ export default function AdminContentManager() {
     const client = requireSupabase()
     const [locations, deputyResult, updateResult, visitResult, plenaryResult] = await Promise.all([
       fetchConstituencies(),
-      client.from('deputies').select('id, full_name, institutional_title, constituency_id, political_party, parliamentary_commission, bio, office_address, office_phone, photo_url, is_active, constituencies(name)').order('full_name'),
+      client.from('deputies').select('id, profile_id, slug, full_name, institutional_title, constituency_id, political_party, parliamentary_commission, bio, office_address, office_phone, photo_url, is_active, constituencies(name)').order('full_name'),
       client.from('parliamentary_updates').select('id, title, summary, document_url, category, published_at').order('published_at', { ascending: false }),
       client.from('visit_requests').select('id, school_name, contact_name, contact_phone, contact_email, student_count, student_level, preferred_date, message, status, created_at').order('created_at', { ascending: false }),
       client.from('plenary_registrations').select('id, full_name, organization, email, phone, requested_date, attendee_count, purpose, status, created_at').order('created_at', { ascending: false }),
@@ -115,6 +117,42 @@ export default function AdminContentManager() {
     finally { setBusy(false) }
   }
 
+  async function createDeputyAccount(deputy) {
+    if (!window.confirm(`Créer un accès pour ${deputy.full_name} (${deputy.slug}@apkc.cd) ?`)) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    setAccountCredentials(null)
+    setCredentialsCopied(false)
+    try {
+      const { data, error: createError } = await requireSupabase().functions.invoke('create-deputy-account', {
+        body: { deputy_id: deputy.id },
+      })
+      if (createError) throw createError
+      if (!data?.account?.email || !data?.account?.temporary_password) {
+        throw new Error('Le compte a été créé, mais les informations temporaires ne sont pas disponibles. Contactez l’administrateur technique.')
+      }
+      setAccountCredentials(data.account)
+      setDeputies((current) => current.map((item) => item.id === deputy.id ? { ...item, profile_id: 'created' } : item))
+      setNotice(`Compte créé pour ${deputy.full_name}. Le mot de passe temporaire ne sera plus consultable après fermeture de cet écran.`)
+      await refresh()
+    } catch (createError) {
+      setError(getErrorMessage(createError))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function copyCredentials() {
+    if (!accountCredentials) return
+    try {
+      await navigator.clipboard.writeText(`Adresse : ${accountCredentials.email}\nMot de passe temporaire : ${accountCredentials.temporary_password}`)
+      setCredentialsCopied(true)
+    } catch (copyError) {
+      setError(`Copie impossible : ${getErrorMessage(copyError)}`)
+    }
+  }
+
   async function publishUpdate(event) {
     event.preventDefault()
     setBusy(true)
@@ -178,12 +216,32 @@ export default function AdminContentManager() {
     </div>
     {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {notice && <p role="status" className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+    {accountCredentials && <aside className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="font-bold text-navy">Accès temporaire — {accountCredentials.full_name}</h3>
+          <p className="mt-1 text-sm text-slate-700">Communiquez ces accès de manière confidentielle. Le député devra changer ce mot de passe dès sa première connexion. Fermez ce panneau pour masquer les identifiants.</p>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" className="button-secondary" onClick={copyCredentials}>{credentialsCopied ? <Check size={16} /> : <Copy size={16} />}{credentialsCopied ? 'Copié' : 'Copier les accès'}</button>
+          <button type="button" className="rounded-lg p-2 text-slate-600 hover:bg-amber-100" onClick={() => { setAccountCredentials(null); setCredentialsCopied(false) }} aria-label="Masquer les identifiants"><X size={18} /></button>
+        </div>
+      </div>
+      <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div><dt className="text-xs font-bold uppercase tracking-wide text-slate-500">Adresse de connexion</dt><dd className="mt-1 break-all font-mono text-sm text-navy">{accountCredentials.email}</dd></div>
+        <div><dt className="text-xs font-bold uppercase tracking-wide text-slate-500">Mot de passe temporaire</dt><dd className="mt-1 break-all font-mono text-sm text-navy">{accountCredentials.temporary_password}</dd></div>
+      </dl>
+    </aside>}
     {loading && <p className="py-8 text-slate-500">Chargement des contenus…</p>}
     {!loading && tab === 'deputies' && <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.7fr)]">
       <div className="space-y-3">
-        {deputies.map((deputy) => <article key={deputy.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
-          <div><p className="font-bold text-navy">{deputy.full_name}</p><p className="text-sm text-slate-500">{deputy.institutional_title ? `${deputy.institutional_title} · ` : ''}{deputy.constituencies?.name} · {deputy.is_active ? 'Actif' : 'Archivé'}</p></div>
-          <div className="flex gap-1"><button className="rounded-lg p-2 text-sky hover:bg-blue-50" onClick={() => startEdit(deputy)} aria-label={`Modifier ${deputy.full_name}`}><Pencil size={17} /></button><button className="rounded-lg p-2 text-red-600 hover:bg-red-50" onClick={() => deleteDeputy(deputy)} disabled={busy} aria-label={`Supprimer ${deputy.full_name}`}><Trash2 size={17} /></button></div>
+        {deputies.map((deputy) => <article key={deputy.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+          <div><p className="font-bold text-navy">{deputy.full_name}</p><p className="text-sm text-slate-500">{deputy.institutional_title ? `${deputy.institutional_title} · ` : ''}{deputy.constituencies?.name} · {deputy.is_active ? 'Actif' : 'Archivé'}</p>{deputy.profile_id && <p className="mt-1 text-xs font-semibold text-green-700">Compte associé</p>}</div>
+          <div className="flex gap-1">
+            {!deputy.profile_id && deputy.is_active && <button className="button-secondary px-3 py-2" onClick={() => createDeputyAccount(deputy)} disabled={busy} aria-label={`Créer un compte pour ${deputy.full_name}`}><KeyRound size={16} /><span className="hidden sm:inline">Créer l’accès</span></button>}
+            <button className="rounded-lg p-2 text-sky hover:bg-blue-50" onClick={() => startEdit(deputy)} aria-label={`Modifier ${deputy.full_name}`}><Pencil size={17} /></button>
+            <button className="rounded-lg p-2 text-red-600 hover:bg-red-50" onClick={() => deleteDeputy(deputy)} disabled={busy} aria-label={`Supprimer ${deputy.full_name}`}><Trash2 size={17} /></button>
+          </div>
         </article>)}
       </div>
       <form className="space-y-3 rounded-xl border border-slate-200 bg-white p-4" onSubmit={saveDeputy}>
