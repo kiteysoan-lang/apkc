@@ -4,7 +4,7 @@ import {
   BriefcaseBusiness, CalendarCheck, School,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import AssemblyVideos from '../components/AssemblyVideos.jsx'
 import { PARLIAMENTARY_WORK } from '../lib/parliament.js'
 import { fetchConstituencies, getErrorMessage } from '../lib/data.js'
@@ -56,6 +56,7 @@ const practicalLinks = [
 ]
 
 export default function Home() {
+  const location = useLocation()
   const [stats, setStats] = useState(null)
   const [recent, setRecent] = useState([])
   const [latestUpdates, setLatestUpdates] = useState([])
@@ -96,6 +97,12 @@ export default function Home() {
     load()
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    const targetId = location.hash.slice(1)
+    if (!targetId) return
+    window.requestAnimationFrame(() => document.getElementById(targetId)?.scrollIntoView())
+  }, [location.hash])
 
   const statCards = [
     [MessageSquareText, stats?.[0], 'Doléances reçues'],

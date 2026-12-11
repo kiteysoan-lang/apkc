@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, ExternalLink, MapPin, Phone } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, BriefcaseBusiness, ExternalLink, Mail, MapPin, Phone } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getErrorMessage } from '../lib/data.js'
@@ -24,6 +24,38 @@ function safeUrl(value) {
   }
 }
 
+function DeputyProfileSkeleton() {
+  return <section className="animate-pulse" aria-label="Chargement du profil" aria-busy="true">
+    <div className="bg-navy py-12">
+      <div className="page-shell flex items-center gap-6">
+        <div className="h-32 w-32 shrink-0 rounded-2xl bg-white/20" />
+        <div className="w-full space-y-3">
+          <div className="h-4 w-36 rounded bg-white/20" />
+          <div className="h-8 max-w-sm rounded bg-white/20" />
+          <div className="h-4 max-w-xs rounded bg-white/20" />
+        </div>
+      </div>
+    </div>
+    <div className="page-shell grid gap-8 py-10 lg:grid-cols-[2fr_1fr]">
+      <div className="space-y-5">
+        <div className="h-56 rounded-xl bg-slate-200" />
+        <div className="h-44 rounded-xl bg-slate-200" />
+      </div>
+      <div className="h-52 rounded-xl bg-slate-200" />
+    </div>
+    <span className="sr-only">Chargement de la fiche du député…</span>
+  </section>
+}
+
+function formatBirthDate(value) {
+  if (!value) return ''
+  return new Date(`${value}T00:00:00`).toLocaleDateString('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
 export default function DeputyProfile() {
   const { deputyId, deputySlug } = useParams()
   const routeValue = deputySlug ?? deputyId
@@ -40,7 +72,7 @@ export default function DeputyProfile() {
         const client = requireSupabase()
         const deputyQuery = client
           .from('deputies')
-          .select('id, slug, full_name, institutional_title, constituency_id, political_party, parliamentary_commission, bio, office_address, office_phone, photo_url, social_links, constituencies(name)')
+          .select('id, slug, full_name, institutional_title, constituency_id, political_party, parliamentary_commission, commission_url, bio, birth_date, birth_territory, profession, other_assembly_functions, parliamentary_assistant, office_address, constituency_address, office_phone, photo_url, social_links, constituencies(name)')
           .eq('is_active', true)
           .eq(deputySlug ? 'slug' : 'id', routeValue)
           .maybeSingle()
@@ -51,7 +83,7 @@ export default function DeputyProfile() {
         if (deputyResult.data) {
           [publicationResult, videoResult] = await Promise.all([
             client.from('deputy_publications').select('id, category, title, content, image_url, source_url, published_at').eq('deputy_id', deputyResult.data.id).eq('is_published', true).order('published_at', { ascending: false }).limit(50),
-            client.from('deputy_videos').select('id, title, youtube_url, slot').eq('deputy_id', deputyResult.data.id).order('slot'),
+            client.from('deputy_videos').select('id, title, youtube_url, slot, context, created_at').eq('deputy_id', deputyResult.data.id).order('created_at', { ascending: false }).limit(4),
           ])
         }
         if (publicationResult.error) throw publicationResult.error
@@ -71,7 +103,7 @@ export default function DeputyProfile() {
     return () => { active = false }
   }, [deputyId, deputySlug, routeValue])
 
-  if (loading) return <section className="page-shell py-16 text-center text-slate-500">Chargement de la fiche du député…</section>
+  if (loading) return <DeputyProfileSkeleton />
   if (error || !deputy) {
     return <section className="page-shell py-14">
       <p role={error ? 'alert' : 'status'} className="rounded-lg bg-amber-50 p-4 text-amber-900">{error || 'Cette fiche de député est introuvable ou inactive.'}</p>
@@ -102,6 +134,9 @@ export default function DeputyProfile() {
               {deputy.office_address && <span><MapPin size={15} className="mr-1 inline" />{deputy.office_address}</span>}
               {deputy.office_phone && <a href={`tel:${deputy.office_phone}`}><Phone size={15} className="mr-1 inline" />{deputy.office_phone}</a>}
             </div>
+            <a href={safeUrl(deputy.commission_url) ?? '#commission'} target={safeUrl(deputy.commission_url) ? '_blank' : undefined} rel={safeUrl(deputy.commission_url) ? 'noreferrer' : undefined} className="button-secondary mt-5 border-white/30 bg-white/10 text-white hover:bg-white/20">
+              Voir la commission du député <ArrowUpRight size={15} />
+            </a>
           </div>
         </div>
       </section>
@@ -112,7 +147,17 @@ export default function DeputyProfile() {
             <p className="text-xs font-bold uppercase tracking-wider text-sky">Parcours</p>
             <h2 className="mt-2 text-2xl font-extrabold text-navy">Biographie</h2>
             <p className="mt-4 whitespace-pre-line text-sm leading-7 text-slate-700">{deputy.bio || 'La biographie de cet élu sera publiée prochainement.'}</p>
-            {deputy.parliamentary_commission && <p className="mt-5 text-sm text-slate-600"><strong>Commission parlementaire :</strong> {deputy.parliamentary_commission}</p>}
+            <dl className="mt-6 grid gap-4 border-t border-slate-100 pt-5 sm:grid-cols-2">
+              {deputy.birth_date && <div><dt className="text-xs font-bold uppercase tracking-wide text-slate-500">Né(e) le</dt><dd className="mt-1 text-sm text-slate-800">{formatBirthDate(deputy.birth_date)}</dd></div>}
+              {deputy.birth_territory && <div><dt className="text-xs font-bold uppercase tracking-wide text-slate-500">Né(e) à</dt><dd className="mt-1 text-sm text-slate-800">{deputy.birth_territory}</dd></div>}
+              {deputy.profession && <div><dt className="text-xs font-bold uppercase tracking-wide text-slate-500">Profession</dt><dd className="mt-1 text-sm text-slate-800">{deputy.profession}</dd></div>}
+              {deputy.parliamentary_assistant && <div><dt className="text-xs font-bold uppercase tracking-wide text-slate-500">Assistant parlementaire et collaborateurs</dt><dd className="mt-2"><ul className="list-inside list-disc space-y-1 text-sm text-slate-800">{deputy.parliamentary_assistant.split(/\r?\n/).map((name) => name.trim()).filter(Boolean).map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}</ul></dd></div>}
+              {deputy.other_assembly_functions && <div className="sm:col-span-2"><dt className="text-xs font-bold uppercase tracking-wide text-slate-500">Autres fonctions à l’Assemblée provinciale</dt><dd className="mt-1 whitespace-pre-line text-sm text-slate-800">{deputy.other_assembly_functions}</dd></div>}
+            </dl>
+            <div id="commission" className="mt-6 scroll-mt-24 rounded-lg bg-blue-50 p-4">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Commission parlementaire</p>
+              <p className="mt-1 font-bold text-navy">{deputy.parliamentary_commission || 'Commission non renseignée'}</p>
+            </div>
           </section>
 
           <section className="mt-8">
@@ -134,7 +179,7 @@ export default function DeputyProfile() {
           </section>
 
           {videos.length > 0 && <section className="mt-8">
-            <div className="mb-4"><p className="text-xs font-bold uppercase tracking-wider text-sky">Interventions en vidéo</p><h2 className="mt-1 text-2xl font-extrabold text-navy">Vidéos du député</h2></div>
+            <div className="mb-4"><p className="text-xs font-bold uppercase tracking-wider text-sky">Quatre vidéos récentes</p><h2 className="mt-1 text-2xl font-extrabold text-navy">Interventions en commission et en séance</h2></div>
             <div className="grid gap-4 md:grid-cols-2">
               {videos.map((video) => {
                 const videoId = extractYouTubeVideoId(video.youtube_url)
@@ -150,7 +195,7 @@ export default function DeputyProfile() {
                       allowFullScreen
                     />
                   </div>
-                  <h3 className="p-4 font-bold text-navy">{video.title}</h3>
+                  <div className="p-4"><p className="text-xs font-bold uppercase tracking-wide text-sky">{video.context === 'commission' ? 'Intervention en commission' : 'Intervention en séance'}</p><h3 className="mt-1 font-bold text-navy">{video.title}</h3></div>
                 </article> : null
               })}
             </div>
@@ -158,6 +203,13 @@ export default function DeputyProfile() {
         </div>
 
         <aside>
+          <div className="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 className="font-bold text-navy">Contacts</h2>
+            <a className="mt-3 flex items-center gap-2 text-sm font-semibold text-sky hover:underline" href={`mailto:${deputy.slug}@apkc.cd`}><Mail size={16} />{deputy.slug}@apkc.cd</a>
+            {deputy.office_phone && <a className="mt-2 flex items-center gap-2 text-sm text-slate-700 hover:text-sky" href={`tel:${deputy.office_phone}`}><Phone size={16} />{deputy.office_phone}</a>}
+            {deputy.office_address && <p className="mt-3 text-sm text-slate-700"><BriefcaseBusiness size={16} className="mr-1 inline text-sky" />Adresse professionnelle : {deputy.office_address}</p>}
+            {deputy.constituency_address && <p className="mt-3 text-sm text-slate-700"><MapPin size={16} className="mr-1 inline text-sky" />Adresse en circonscription : {deputy.constituency_address}</p>}
+          </div>
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="font-bold text-navy">Pages officielles</h2>
             <div className="mt-3 space-y-2">

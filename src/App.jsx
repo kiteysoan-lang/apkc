@@ -15,6 +15,7 @@ const Press = lazy(() => import('./pages/Press.jsx'))
 const SubmitGrievance = lazy(() => import('./pages/SubmitGrievance.jsx'))
 const Tracking = lazy(() => import('./pages/Tracking.jsx'))
 const VisitRequest = lazy(() => import('./pages/VisitRequest.jsx'))
+const VirtualTour = lazy(() => import('./pages/VirtualTour.jsx'))
 
 export default function App() {
   return (
@@ -33,6 +34,7 @@ export default function App() {
             <Route path="/presse" element={<Press />} />
             <Route path="/pleniere" element={<Plenary />} />
             <Route path="/visiter" element={<VisitRequest />} />
+            <Route path="/visite-360" element={<VirtualTour />} />
             <Route path="/login" element={<Login />} />
             <Route path="/admin" element={<Dashboard />} />
             <Route path="/espace-depute" element={<Dashboard deputyMode />} />

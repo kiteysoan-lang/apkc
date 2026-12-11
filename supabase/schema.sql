@@ -27,9 +27,16 @@ create table if not exists public.deputies (
   constituency_id uuid not null references public.constituencies(id) on delete restrict,
   political_party text,
   parliamentary_commission text,
+  commission_url text,
   bio text,
+  birth_date date,
+  birth_territory text,
+  profession text,
+  other_assembly_functions text,
+  parliamentary_assistant text,
   social_links jsonb not null default '{}'::jsonb check (jsonb_typeof(social_links) = 'object'),
   office_address text,
+  constituency_address text,
   office_phone text,
   photo_url text,
   is_active boolean not null default true,
@@ -39,6 +46,13 @@ create table if not exists public.deputies (
 alter table public.deputies add column if not exists institutional_title text;
 alter table public.deputies add column if not exists social_links jsonb not null default '{}'::jsonb;
 alter table public.deputies add column if not exists slug text;
+alter table public.deputies add column if not exists commission_url text;
+alter table public.deputies add column if not exists birth_date date;
+alter table public.deputies add column if not exists birth_territory text;
+alter table public.deputies add column if not exists profession text;
+alter table public.deputies add column if not exists other_assembly_functions text;
+alter table public.deputies add column if not exists parliamentary_assistant text;
+alter table public.deputies add column if not exists constituency_address text;
 
 with slug_candidates as (
   select
@@ -88,12 +102,18 @@ create index if not exists deputy_publications_public_feed_idx
 create table if not exists public.deputy_videos (
   id uuid primary key default gen_random_uuid(),
   deputy_id uuid not null references public.deputies(id) on delete cascade,
-  slot smallint not null check (slot between 1 and 3),
+  slot smallint not null check (slot between 1 and 4),
   title text not null check (char_length(title) between 3 and 160),
   youtube_url text not null check (youtube_url ~ '^https?://'),
+  context text not null default 'plenary' check (context in ('commission', 'plenary')),
   created_at timestamptz not null default now(),
   unique (deputy_id, slot)
 );
+alter table public.deputy_videos drop constraint if exists deputy_videos_slot_check;
+alter table public.deputy_videos add constraint deputy_videos_slot_check check (slot between 1 and 4);
+alter table public.deputy_videos add column if not exists context text not null default 'plenary';
+alter table public.deputy_videos drop constraint if exists deputy_videos_context_check;
+alter table public.deputy_videos add constraint deputy_videos_context_check check (context in ('commission', 'plenary'));
 
 create table if not exists public.plenary_registrations (
   id uuid primary key default gen_random_uuid(),
@@ -300,8 +320,18 @@ begin
      and old.is_active
      and new.profile_id is not distinct from old.profile_id
      and new.is_active is not distinct from old.is_active
-     and (to_jsonb(new) - array['bio', 'social_links'])
-         is not distinct from (to_jsonb(old) - array['bio', 'social_links']) then
+     and (to_jsonb(new) - array[
+       'bio', 'social_links', 'birth_date', 'birth_territory', 'profession',
+       'other_assembly_functions', 'parliamentary_assistant', 'office_address',
+       'constituency_address', 'office_phone', 'parliamentary_commission',
+       'commission_url'
+     ])
+         is not distinct from (to_jsonb(old) - array[
+           'bio', 'social_links', 'birth_date', 'birth_territory', 'profession',
+           'other_assembly_functions', 'parliamentary_assistant', 'office_address',
+           'constituency_address', 'office_phone', 'parliamentary_commission',
+           'commission_url'
+         ]) then
     return new;
   end if;
 
@@ -726,7 +756,11 @@ grant select on public.deputy_publications to anon, authenticated;
 grant insert, update, delete on public.deputy_publications to authenticated;
 grant select on public.deputy_videos to anon, authenticated;
 grant insert, update, delete on public.deputy_videos to authenticated;
-grant update (bio, social_links) on public.deputies to authenticated;
+grant update (
+  bio, social_links, birth_date, birth_territory, profession,
+  other_assembly_functions, parliamentary_assistant, office_address,
+  constituency_address, office_phone, parliamentary_commission, commission_url
+) on public.deputies to authenticated;
 revoke insert on public.visit_requests from anon, authenticated;
 grant insert (school_name, contact_name, contact_phone, contact_email, student_count, student_level, preferred_date, message)
   on public.visit_requests to anon, authenticated;

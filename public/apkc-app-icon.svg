@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0F2C59"/>
+  <path d="M56 414h400v28H56z" fill="#F7D117"/>
+  <path d="M104 374h304v28H104z" fill="#fff"/>
+  <path d="M128 218h256l-128-94z" fill="#fff"/>
+  <path d="M144 236h40v124h-40zm92 0h40v124h-40zm92 0h40v124h-40z" fill="#fff"/>
+  <path d="M64 454h384v12H64z" fill="#CE1126"/>
+  <text x="256" y="106" fill="#F7D117" font-family="Arial,sans-serif" font-size="46" font-weight="700" text-anchor="middle">APKC</text>
+</svg>

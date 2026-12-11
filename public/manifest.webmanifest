@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Assemblée provinciale du Kongo-Central",
+  "short_name": "APKC",
+  "description": "Portail citoyen et parlementaire de l’Assemblée provinciale du Kongo-Central.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f2c59",
+  "icons": [
+    {
+      "src": "/apkc-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
