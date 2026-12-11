@@ -15,6 +15,9 @@ apkc/
 ├── postcss.config.js
 ├── .env.example
 ├── README.md
+├── .vscode/
+│   ├── extensions.json
+│   └── settings.json
 ├── public/
 │   ├── favicon.svg
 │   ├── apkc-app-icon.svg
@@ -25,6 +28,8 @@ apkc/
 ├── supabase/
 │   ├── schema.sql
 │   ├── functions/
+│   │   ├── deno.json
+│   │   ├── deno.lock
 │   │   ├── change-first-password/
 │   │   │   └── index.ts
 │   │   └── create-deputy-account/
