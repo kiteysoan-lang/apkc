@@ -65,14 +65,22 @@ Deno.serve(async (request) => {
 
   const { data: deputy, error: deputyError } = await adminClient
     .from('deputies')
-    .select('id, full_name, slug, profile_id, is_active')
+    .select('id, full_name, institutional_email, profile_id, is_active')
     .eq('id', payload.deputy_id)
     .maybeSingle()
   if (deputyError) return respond({ error: 'Impossible de charger la fiche du député.' }, 500)
   if (!deputy || !deputy.is_active) return respond({ error: 'Cette fiche de député est introuvable ou inactive.' }, 404)
   if (deputy.profile_id) return respond({ error: 'Un compte est déjà associé à ce député.' }, 409)
 
-  const email = `${deputy.slug}@apkc.cd`
+  const localPart = deputy.full_name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+  const email = deputy.institutional_email?.trim().toLowerCase() || `${localPart}@apkc.cd`
+  if (!/^[a-z0-9][a-z0-9._-]*@apkc\.cd$/.test(email)) {
+    return respond({ error: 'Adresse institutionnelle invalide. Saisissez une adresse terminant par @apkc.cd.' }, 400)
+  }
   const temporaryPassword = generateTemporaryPassword()
   const { data: createdUser, error: createError } = await adminClient.auth.admin.createUser({
     email,
@@ -96,7 +104,7 @@ Deno.serve(async (request) => {
 
     const { data: assignedDeputy, error: assignError } = await adminClient
       .from('deputies')
-      .update({ profile_id: createdUser.user.id })
+      .update({ profile_id: createdUser.user.id, institutional_email: email })
       .eq('id', deputy.id)
       .is('profile_id', null)
       .select('id')

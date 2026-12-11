@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowUpRight, BriefcaseBusiness, ExternalLink, Mail, MapPin,
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getErrorMessage } from '../lib/data.js'
+import { getDeputyEmail } from '../lib/deputyEmail.js'
 import { requireSupabase } from '../lib/supabase.js'
 import { extractYouTubeVideoId } from '../lib/youtube.js'
 
@@ -72,7 +73,7 @@ export default function DeputyProfile() {
         const client = requireSupabase()
         const deputyQuery = client
           .from('deputies')
-          .select('id, slug, full_name, institutional_title, constituency_id, political_party, parliamentary_commission, commission_url, bio, birth_date, birth_territory, profession, other_assembly_functions, parliamentary_assistant, office_address, constituency_address, office_phone, photo_url, social_links, constituencies(name)')
+          .select('id, slug, full_name, institutional_email, institutional_title, constituency_id, political_party, parliamentary_commission, commission_url, bio, birth_date, birth_territory, profession, other_assembly_functions, parliamentary_assistant, office_address, constituency_address, office_phone, photo_url, social_links, constituencies(name)')
           .eq('is_active', true)
           .eq(deputySlug ? 'slug' : 'id', routeValue)
           .maybeSingle()
@@ -205,7 +206,7 @@ export default function DeputyProfile() {
         <aside>
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="font-bold text-navy">Contacts</h2>
-            <a className="mt-3 flex items-center gap-2 text-sm font-semibold text-sky hover:underline" href={`mailto:${deputy.slug}@apkc.cd`}><Mail size={16} />{deputy.slug}@apkc.cd</a>
+            <a className="mt-3 flex items-center gap-2 text-sm font-semibold text-sky hover:underline" href={`mailto:${getDeputyEmail(deputy)}`}><Mail size={16} />{getDeputyEmail(deputy)}</a>
             {deputy.office_phone && <a className="mt-2 flex items-center gap-2 text-sm text-slate-700 hover:text-sky" href={`tel:${deputy.office_phone}`}><Phone size={16} />{deputy.office_phone}</a>}
             {deputy.office_address && <p className="mt-3 text-sm text-slate-700"><BriefcaseBusiness size={16} className="mr-1 inline text-sky" />Adresse professionnelle : {deputy.office_address}</p>}
             {deputy.constituency_address && <p className="mt-3 text-sm text-slate-700"><MapPin size={16} className="mr-1 inline text-sky" />Adresse en circonscription : {deputy.constituency_address}</p>}

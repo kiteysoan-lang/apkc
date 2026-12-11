@@ -1,6 +1,6 @@
-import { Menu, X } from 'lucide-react'
+import { LogOut, Menu, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import InstallAppButton from './InstallAppButton.jsx'
 
 const links = [
@@ -14,6 +14,9 @@ export default function Navbar() {
   const [open, setOpen] = useState(false)
   const [session, setSession] = useState(null)
   const [role, setRole] = useState('')
+  const [signingOut, setSigningOut] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
+  const navigate = useNavigate()
 
   useEffect(() => {
     let active = true
@@ -70,6 +73,23 @@ export default function Navbar() {
     `block whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold xl:px-2 xl:text-xs ${isActive ? 'bg-blue-50 text-sky' : 'text-slate-700 hover:bg-slate-50'}`
   const accountPath = role === 'deputy' ? '/espace-depute' : ['admin', 'moderator'].includes(role) ? '/admin' : '/doleances'
 
+  async function signOut() {
+    setSigningOut(true)
+    setLogoutError('')
+    try {
+      const { supabase } = await import('../lib/supabase.js')
+      if (!supabase) throw new Error('La connexion au portail est indisponible.')
+      const { error } = await supabase.auth.signOut()
+      if (error) throw error
+      setOpen(false)
+      navigate('/', { replace: true })
+    } catch (error) {
+      setLogoutError(error?.message || 'La déconnexion a échoué. Veuillez réessayer.')
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
       <div className="page-shell flex min-h-16 items-center justify-between gap-4">
@@ -89,10 +109,16 @@ export default function Navbar() {
           {links.map(([to, label]) => <NavLink key={to} to={to} end={to === '/#decouvrir'} className={linkClass} onClick={() => setOpen(false)}>{label}</NavLink>)}
           <InstallAppButton onInstall={() => setOpen(false)} />
           {session
-            ? <Link to={accountPath} onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 text-sm font-bold text-navy hover:bg-slate-50">Mon espace</Link>
+            ? <>
+              <Link to={accountPath} onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 text-sm font-bold text-navy hover:bg-slate-50">Mon espace</Link>
+              <button type="button" onClick={signOut} disabled={signingOut} className="flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60">
+                <LogOut size={16} />{signingOut ? 'Déconnexion…' : 'Déconnexion'}
+              </button>
+            </>
             : <Link to="/login" onClick={() => setOpen(false)} className="px-3 py-2 text-sm font-semibold text-slate-600">Connexion</Link>}
         </nav>
       </div>
+      {logoutError && <p role="alert" className="absolute right-4 top-full z-30 mt-2 max-w-sm rounded-lg border border-red-200 bg-white p-3 text-sm text-red-800 shadow-lg">{logoutError}</p>}
       <div className="h-1 bg-gradient-to-r from-accent via-gold to-sky" />
     </header>
   )

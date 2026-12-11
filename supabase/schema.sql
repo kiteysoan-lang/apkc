@@ -25,6 +25,9 @@ create table if not exists public.deputies (
   profile_id uuid unique references public.profiles(id) on delete set null,
   full_name text not null,
   slug text not null,
+  institutional_email text,
+  constraint deputies_institutional_email_format_check
+    check (institutional_email is null or institutional_email ~ '^[a-z0-9][a-z0-9._-]*@apkc[.]cd$'),
   institutional_title text,
   constituency_id uuid not null references public.constituencies(id) on delete restrict,
   political_party text,
@@ -46,6 +49,7 @@ create table if not exists public.deputies (
 );
 
 alter table public.deputies add column if not exists institutional_title text;
+alter table public.deputies add column if not exists institutional_email text;
 alter table public.deputies add column if not exists social_links jsonb not null default '{}'::jsonb;
 alter table public.deputies add column if not exists slug text;
 alter table public.deputies add column if not exists commission_url text;
@@ -55,6 +59,25 @@ alter table public.deputies add column if not exists profession text;
 alter table public.deputies add column if not exists other_assembly_functions text;
 alter table public.deputies add column if not exists parliamentary_assistant text;
 alter table public.deputies add column if not exists constituency_address text;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.deputies'::regclass
+      and conname = 'deputies_institutional_email_format_check'
+  ) then
+    alter table public.deputies
+      add constraint deputies_institutional_email_format_check
+      check (institutional_email is null or institutional_email ~ '^[a-z0-9][a-z0-9._-]*@apkc[.]cd$');
+  end if;
+end;
+$$;
+
+create unique index if not exists deputies_institutional_email_unique
+  on public.deputies (institutional_email)
+  where institutional_email is not null;
 
 with slug_candidates as (
   select
