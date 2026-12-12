@@ -10,6 +10,14 @@ import { PARLIAMENTARY_WORK } from '../lib/parliament.js'
 import { fetchConstituencies, getErrorMessage } from '../lib/data.js'
 import { requireSupabase } from '../lib/supabase.js'
 
+const bureauPositionOrder = [
+  'Président',
+  'Vice-président',
+  'Rapporteur',
+  'Rapporteur adjoint',
+  'Questeur',
+]
+
 const discoveryCards = [
   {
     id: 'role-pouvoirs',
@@ -75,7 +83,7 @@ export default function Home() {
           client.rpc('public_portal_stats'),
           client.from('grievances').select('id, title, category, status, created_at, constituencies(name)').eq('is_public', true).order('created_at', { ascending: false }).limit(3),
           fetchConstituencies(),
-          client.from('deputies').select('id, full_name, institutional_title, photo_url, constituency_id, constituencies(name)').eq('is_active', true).not('institutional_title', 'is', null).order('institutional_title').limit(3),
+          client.from('deputies').select('id, full_name, institutional_title, photo_url, constituency_id, constituencies(name)').eq('is_active', true).in('institutional_title', bureauPositionOrder),
           client.from('deputies').select('id', { count: 'exact', head: true }).eq('is_active', true),
           client.from('parliamentary_updates').select('id, title, summary, category, published_at').order('published_at', { ascending: false }).limit(3),
         ])
@@ -86,7 +94,9 @@ export default function Home() {
           setStats([totals.data?.grievances_total ?? 0, totals.data?.grievances_handled ?? 0, totals.data?.updates_total ?? 0])
           setRecent(latestGrievances.data ?? [])
           setConstituencies(locations)
-          setLeaders(leadership.data ?? [])
+          setLeaders((leadership.data ?? []).sort(
+            (left, right) => bureauPositionOrder.indexOf(left.institutional_title) - bureauPositionOrder.indexOf(right.institutional_title),
+          ))
           setDeputyCount(deputies.count ?? 0)
           setLatestUpdates(updates.data ?? [])
         }

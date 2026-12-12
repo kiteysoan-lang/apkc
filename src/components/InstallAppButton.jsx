@@ -5,6 +5,8 @@ export default function InstallAppButton({ onInstall }) {
   const [installPrompt, setInstallPrompt] = useState(null)
   const [showHelp, setShowHelp] = useState(false)
   const [installed, setInstalled] = useState(false)
+  const isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent)
+    || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1)
 
   useEffect(() => {
     function handleInstallPrompt(event) {
@@ -31,6 +33,10 @@ export default function InstallAppButton({ onInstall }) {
 
   async function installApp() {
     onInstall?.()
+    if (isIOS) {
+      setShowHelp(true)
+      return
+    }
     if (!installPrompt) {
       setShowHelp(true)
       return
@@ -54,7 +60,7 @@ export default function InstallAppButton({ onInstall }) {
     {showHelp && <div className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/50 p-4" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget) setShowHelp(false)
     }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="install-help-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+      <section role="dialog" aria-modal="true" aria-labelledby="install-help-title" className="w-full max-w-md border border-slate-200 bg-white p-6 shadow-xl">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-sky">APKC sur votre appareil</p>
@@ -62,7 +68,14 @@ export default function InstallAppButton({ onInstall }) {
           </div>
           <button type="button" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Fermer" onClick={() => setShowHelp(false)}><X size={18} /></button>
         </div>
-        <p className="mt-4 text-sm leading-6 text-slate-600">Dans le menu de votre navigateur, choisissez <strong>« Installer l’application »</strong> ou <strong>« Ajouter à l’écran d’accueil »</strong>. L’option peut dépendre de votre navigateur et de votre appareil.</p>
+        {isIOS ? <div className="mt-4">
+          <p className="text-sm leading-6 text-slate-600">Sur iPhone et iPad, iOS ne permet pas à un site de lancer directement l’installation. Ajoutez APKC depuis Safari :</p>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-700">
+            <li>Ouvrez cette page dans <strong>Safari</strong>.</li>
+            <li>Touchez <strong>Partager</strong> dans la barre du navigateur.</li>
+            <li>Faites défiler les options, puis touchez <strong>Sur l’écran d’accueil</strong> et confirmez avec <strong>Ajouter</strong>.</li>
+          </ol>
+        </div> : <p className="mt-4 text-sm leading-6 text-slate-600">Dans le menu de votre navigateur, choisissez <strong>« Installer l’application »</strong> ou <strong>« Ajouter à l’écran d’accueil »</strong>. Cette option dépend du navigateur et de l’appareil.</p>}
         <button type="button" onClick={() => setShowHelp(false)} className="button-primary mt-5">Compris</button>
       </section>
     </div>}

@@ -1,5 +1,5 @@
-const CACHE_NAME = 'apkc-shell-v2'
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/apkc-app-icon.svg', '/logo_apkc.webp']
+const CACHE_NAME = 'apkc-shell-v3'
+const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/apkc-app-icon.svg', '/apple-touch-icon.png', '/logo_apkc.webp']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

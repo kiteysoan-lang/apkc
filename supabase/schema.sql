@@ -41,6 +41,14 @@ create table if not exists public.deputies (
   constraint deputies_institutional_email_format_check
     check (institutional_email is null or institutional_email ~ '^[a-z0-9][a-z0-9._-]*@apkc[.]cd$'),
   institutional_title text,
+    constraint deputies_bureau_position_check
+      check (institutional_title is null or institutional_title in (
+        'Président',
+        'Vice-président',
+        'Rapporteur',
+        'Rapporteur adjoint',
+        'Questeur'
+      )),
   constituency_id uuid not null references public.constituencies(id) on delete restrict,
   political_party text,
   parliamentary_commission text,
@@ -111,6 +119,17 @@ $$;
 create unique index if not exists deputies_institutional_email_unique
   on public.deputies (institutional_email)
   where institutional_email is not null;
+
+create unique index if not exists deputies_active_bureau_position_unique
+  on public.deputies (institutional_title)
+  where is_active
+    and institutional_title in (
+      'Président',
+      'Vice-président',
+      'Rapporteur',
+      'Rapporteur adjoint',
+      'Questeur'
+    );
 
 with slug_candidates as (
   select

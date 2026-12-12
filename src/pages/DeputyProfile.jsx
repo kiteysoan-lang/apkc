@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, BriefcaseBusiness, ExternalLink, Mail, MapPin, Phone } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, BriefcaseBusiness, ExternalLink, Facebook, Globe, Instagram, Linkedin, Mail, MapPin, Phone, X, Youtube } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getErrorMessage } from '../lib/data.js'
@@ -7,12 +7,12 @@ import { requireSupabase } from '../lib/supabase.js'
 import { extractYouTubeVideoId } from '../lib/youtube.js'
 
 const socialLinks = [
-  ['website', 'Site officiel'],
-  ['facebook', 'Facebook'],
-  ['x', 'X'],
-  ['instagram', 'Instagram'],
-  ['youtube', 'YouTube'],
-  ['linkedin', 'LinkedIn'],
+  ['website', 'Site officiel', Globe],
+  ['facebook', 'Facebook', Facebook],
+  ['x', 'X', X],
+  ['instagram', 'Instagram', Instagram],
+  ['youtube', 'YouTube', Youtube],
+  ['linkedin', 'LinkedIn', Linkedin],
 ]
 
 function safeUrl(value) {
@@ -214,9 +214,9 @@ export default function DeputyProfile() {
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="font-bold text-navy">Pages officielles</h2>
             <div className="mt-3 space-y-2">
-              {socialLinks.map(([key, label]) => {
+              {socialLinks.map(([key, label, Icon]) => {
                 const url = safeUrl(deputy.social_links?.[key])
-                return url ? <a key={key} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-blue-50 hover:text-sky" href={url} target="_blank" rel="noreferrer">{label}<ArrowUpRight size={15} /></a> : null
+                return url ? <a key={key} className="flex items-center justify-between border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-blue-50 hover:text-sky" href={url} target="_blank" rel="noreferrer"><span className="inline-flex items-center gap-3"><Icon size={18} aria-hidden="true" />{label}</span><ArrowUpRight size={15} aria-hidden="true" /></a> : null
               })}
               {!socialLinks.some(([key]) => safeUrl(deputy.social_links?.[key])) && <p className="text-sm text-slate-500">Aucune page officielle renseignée.</p>}
             </div>

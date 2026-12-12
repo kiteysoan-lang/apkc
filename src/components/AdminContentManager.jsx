@@ -9,6 +9,7 @@ const emptyDeputy = {
   last_name: '', post_name: '', first_name: '', institutional_email: '', institutional_title: '', constituency_id: '', political_party: '', parliamentary_commission: '',
   bio: '', office_address: '', office_phone: '', photo_url: '', is_active: true,
 }
+const bureauPositions = ['Président', 'Vice-président', 'Rapporteur', 'Rapporteur adjoint', 'Questeur']
 const emptyUpdate = { title: '', summary: '', document_url: '', category: UPDATE_CATEGORIES[0] }
 const visitStatusLabels = { pending: 'À traiter', contacted: 'Contactée', approved: 'Confirmée', rejected: 'Refusée' }
 
@@ -68,7 +69,7 @@ export default function AdminContentManager() {
       post_name: deputy.post_name ?? '',
       first_name: deputy.first_name ?? '',
       institutional_email: deputy.institutional_email ?? '',
-      institutional_title: deputy.institutional_title ?? '',
+      institutional_title: bureauPositions.includes(deputy.institutional_title) ? deputy.institutional_title : '',
       constituency_id: deputy.constituency_id,
       political_party: deputy.political_party ?? '',
       parliamentary_commission: deputy.parliamentary_commission ?? '',
@@ -101,6 +102,19 @@ export default function AdminContentManager() {
         throw new Error('Renseignez le Nom, le Postnom et le Prénom du député.')
       }
       const fullName = populatedNameParts === 3 ? nameParts.join(' ') : editingFullName
+      if (deputyForm.institutional_title && !bureauPositions.includes(deputyForm.institutional_title)) {
+        throw new Error('Choisissez une fonction proposée dans la liste du Bureau.')
+      }
+      if (deputyForm.institutional_title && deputyForm.is_active) {
+        const assignedDeputy = deputies.find((deputy) =>
+          deputy.id !== editingId
+          && deputy.is_active
+          && deputy.institutional_title === deputyForm.institutional_title
+        )
+        if (assignedDeputy) {
+          throw new Error(`Le poste « ${deputyForm.institutional_title} » est déjà attribué à ${assignedDeputy.full_name}.`)
+        }
+      }
       const payload = {
         ...deputyForm,
         full_name: fullName,
@@ -108,7 +122,7 @@ export default function AdminContentManager() {
         post_name: populatedNameParts === 3 ? nameParts[1] : null,
         first_name: populatedNameParts === 3 ? nameParts[2] : null,
         institutional_email: deputyForm.institutional_email.trim().toLowerCase() || null,
-        institutional_title: deputyForm.institutional_title.trim() || null,
+        institutional_title: deputyForm.institutional_title || null,
         political_party: deputyForm.political_party.trim() || null,
         parliamentary_commission: deputyForm.parliamentary_commission.trim() || null,
         bio: deputyForm.bio.trim() || null,
@@ -127,7 +141,11 @@ export default function AdminContentManager() {
       clearDeputyForm()
       await refresh()
       setNotice(wasEditing ? 'Fiche du député mise à jour.' : 'Fiche du député créée.')
-    } catch (saveError) { setError(getErrorMessage(saveError)) }
+    } catch (saveError) {
+      setError(saveError?.code === '23505' && saveError?.message?.includes('deputies_active_bureau_position_unique')
+        ? 'Ce poste du Bureau vient d’être attribué à un autre député. Actualisez la page et choisissez un autre poste.'
+        : getErrorMessage(saveError))
+    }
     finally { setBusy(false) }
   }
 
@@ -306,7 +324,21 @@ export default function AdminContentManager() {
           <input className="field-control" type="email" autoComplete="email" maxLength="254" value={deputyForm.institutional_email} onChange={(event) => setDeputyForm({ ...deputyForm, institutional_email: event.target.value })} placeholder="nompostnom@apkc.cd" disabled={editingAccountExists} />
           <span className="mt-1 text-xs font-normal text-slate-500">{editingAccountExists ? 'L’adresse est liée au compte déjà créé.' : `Laissez vide pour générer ${getDefaultDeputyEmail({ ...deputyForm, full_name: editingFullName }) || 'nompostnom@apkc.cd'} automatiquement.`}</span>
         </label>
-        <label className="field-label">Fonction au Bureau / à la Présidence<input className="field-control" maxLength="120" value={deputyForm.institutional_title} onChange={(event) => setDeputyForm({ ...deputyForm, institutional_title: event.target.value })} placeholder="Ex. Président, Vice-présidente" /></label>
+        <label className="field-label">Fonction au Bureau
+          <select className="field-control" value={deputyForm.institutional_title} onChange={(event) => setDeputyForm({ ...deputyForm, institutional_title: event.target.value })}>
+            <option value="">Aucun poste du Bureau</option>
+            {bureauPositions.map((position) => {
+              const assignedDeputy = deputies.find((deputy) =>
+                deputy.id !== editingId
+                && deputy.is_active
+                && deputy.institutional_title === position
+              )
+              return <option key={position} value={position} disabled={Boolean(assignedDeputy)}>
+                {position}{assignedDeputy ? ` — déjà attribué à ${assignedDeputy.full_name}` : ''}
+              </option>
+            })}
+          </select>
+        </label>
         <label className="field-label">Circonscription *<select className="field-control" required value={deputyForm.constituency_id} onChange={(event) => setDeputyForm({ ...deputyForm, constituency_id: event.target.value })}><option value="">Choisir</option>{constituencies.map((place) => <option key={place.id} value={place.id}>{place.name}</option>)}</select></label>
         <label className="field-label">Parti<input className="field-control" value={deputyForm.political_party} onChange={(event) => setDeputyForm({ ...deputyForm, political_party: event.target.value })} /></label>
         <label className="field-label">Commission parlementaire<input className="field-control" value={deputyForm.parliamentary_commission} onChange={(event) => setDeputyForm({ ...deputyForm, parliamentary_commission: event.target.value })} /></label>
